@@ -42,6 +42,8 @@ dialog p{margin:0 0 .5rem;color:var(--muted)}
 dialog a{color:var(--xsl)}
 .disclaimer{border-left:3px solid var(--btc);padding-left:.8rem}
 .close{margin-top:1rem;width:100%;border:0;border-radius:10px;padding:.65rem;background:var(--xsl);color:#fff;font:600 .9rem Sora,system-ui,sans-serif;cursor:pointer}
+.usd{margin-top:.7rem;font-size:.95rem;color:var(--muted)}
+.usd b{color:var(--ink);font-weight:600}
 </style>
 </head>
 <body>
@@ -55,6 +57,7 @@ dialog a{color:var(--xsl)}
   <div class="swap" aria-hidden="true">⇅</div>
   <label for="sats">Bitcoin</label>
   <div class="field" style="--c:var(--btc)"><input id="sats" inputmode="decimal"><span>sats</span></div>
+  <div class="usd">≈ <b id="usd">–</b> USD</div>
 </div>
 <div class="rate">
   <label for="rate">Rate (sats per 1 XSL)</label>
@@ -69,6 +72,7 @@ dialog a{color:var(--xsl)}
 <div class="facts">
   <div>1 XSL = <b id="f1">–</b></div>
   <div>1 sat = <b id="f2">–</b></div>
+  <div>1 BTC ≈ <b id="btc">–</b> (USD figures are approximate, for comparison only)</div>
   <div>24h range <b id="range">–</b> · volume <b id="vol">–</b></div>
 </div>
 </main>
@@ -76,11 +80,11 @@ dialog a{color:var(--xsl)}
   <h2 id="aboutTitle">About satscruple</h2>
   <p>satscruple is a quick calculator for converting between Scruple (XSL) and Bitcoin satoshis. Type an amount on either side, or pick which price to convert at: the last trade, the best bid, the best ask, or the midpoint between them. You can also enter your own rate.</p>
   <h3>Where the prices come from</h3>
-  <p>Market data is pulled from the public order book of the Scruplex exchange at <a href="https://scruple.xyz" target="_blank" rel="noopener">scruple.xyz</a> and refreshed about every 5 seconds. satscruple is an independent tool and is not affiliated with or endorsed by Scruplex.</p>
+  <p>XSL prices are pulled from the public order book of the Scruplex exchange at <a href="https://scruple.xyz" target="_blank" rel="noopener">scruple.xyz</a> and refreshed about every 5 seconds. Approximate US dollar values use the Bitcoin spot price from mempool.space (or Coinbase as a backup), refreshed every minute, and are shown for comparison only. satscruple is an independent tool and is not affiliated with or endorsed by Scruplex.</p>
   <h3>Disclaimer</h3>
   <div class="disclaimer">
   <p>Use at your own risk. Figures are for information only and are not financial advice or an offer to trade.</p>
-  <p>No guarantees are made about the accuracy, completeness or availability of the data. Prices can be delayed, wrong or missing, and in a thin market they can move sharply between updates.</p>
+  <p>No guarantees are made about the accuracy, completeness or availability of the data. Prices and dollar estimates can be delayed, wrong or missing, and in a thin market they can move sharply between updates.</p>
   <p>Always check the live order book on Scruplex before placing any trade. The author accepts no liability for losses arising from use of this tool.</p>
   </div>
   <button class="close" id="closeBtn">Close</button>
@@ -89,14 +93,17 @@ dialog a{color:var(--xsl)}
 const $ = id => document.getElementById(id);
 const num = s => parseFloat(String(s).replace(/,/g, ''));
 const fmt = (n, d = 8) => isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: d }) : '–';
-let mode = 'last', last = 'xsl', prices = {};
+let mode = 'last', last = 'xsl', prices = {}, btcUsd = null;
+const fmtUsd = n => !isFinite(n) ? '–' : '$' + n.toLocaleString('en-US', n >= 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumSignificantDigits: 3 });
 
 function calc() {
   const r = num($('rate').value);
   if (last === 'xsl') $('sats').value = isFinite(r) ? fmt(num($('xsl').value) * r, 2) : '';
   else $('xsl').value = isFinite(r) && r > 0 ? fmt(num($('sats').value) / r, 8) : '';
-  $('f1').textContent = isFinite(r) ? `${fmt(r, 2)} sats (${fmt(r / 1e8, 8)} BTC)` : '–';
-  $('f2').textContent = isFinite(r) && r > 0 ? `${fmt(1 / r, 8)} XSL` : '–';
+  const usdPerSat = btcUsd ? btcUsd / 1e8 : NaN;
+  $('usd').textContent = fmtUsd(num($('sats').value) * usdPerSat);
+  $('f1').textContent = isFinite(r) ? `${fmt(r, 2)} sats (${fmt(r / 1e8, 8)} BTC)` + (btcUsd ? ` ≈ ${fmtUsd(r * usdPerSat)}` : '') : '–';
+  $('f2').textContent = isFinite(r) && r > 0 ? `${fmt(1 / r, 8)} XSL` + (btcUsd ? ` ≈ ${fmtUsd(usdPerSat)}` : '') : '–';
 }
 function setMode(k) {
   mode = k;
@@ -139,8 +146,19 @@ $('menuBtn').onclick = () => about.showModal();
 $('closeBtn').onclick = () => about.close();
 about.addEventListener('click', e => { if (e.target === about) about.close(); });
 
-load();
+async function loadUsd() {
+  try {
+    const r = await fetch('/api/btcusd', { cache: 'no-store' });
+    if (!r.ok) throw 0;
+    btcUsd = (await r.json()).usd;
+    $('btc').textContent = fmtUsd(btcUsd);
+  } catch { if (!btcUsd) $('btc').textContent = 'unavailable'; }
+  calc();
+}
+
+load(); loadUsd();
 setInterval(() => { if (!document.hidden) load(); }, 5000);
+setInterval(() => { if (!document.hidden) loadUsd(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 </script>
 </body>
