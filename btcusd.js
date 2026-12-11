@@ -1,6 +1,7 @@
 // satscruple: BTC/USD spot price for the approximate dollar figures.
-// Tries mempool.space first, then Coinbase. Cached 60s at Vercel's edge.
+// Tries CryptoCompare first, then mempool.space, then Coinbase. Cached 60s at Vercel's edge.
 const sources = [
+  ['https://min-api.cryptocompare.com/data/price?fsym=BTC&tsyms=USD', d => d.USD],
   ['https://mempool.space/api/v1/prices', d => d.USD],
   ['https://api.coinbase.com/v2/prices/BTC-USD/spot', d => d.data.amount]
 ];

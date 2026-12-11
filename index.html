@@ -80,7 +80,7 @@ dialog a{color:var(--xsl)}
   <h2 id="aboutTitle">About satscruple</h2>
   <p>satscruple is a quick calculator for converting between Scruple (XSL) and Bitcoin satoshis. Type an amount on either side, or pick which price to convert at: the last trade, the best bid, the best ask, or the midpoint between them. You can also enter your own rate.</p>
   <h3>Where the prices come from</h3>
-  <p>XSL prices are pulled from the public order book of the Scruplex exchange at <a href="https://scruple.xyz" target="_blank" rel="noopener">scruple.xyz</a> and refreshed about every 5 seconds. Approximate US dollar values use the Bitcoin spot price from mempool.space (or Coinbase as a backup), refreshed every minute, and are shown for comparison only. satscruple is an independent tool and is not affiliated with or endorsed by Scruplex.</p>
+  <p>XSL prices are pulled from the public order book of the Scruplex exchange at <a href="https://scruple.xyz" target="_blank" rel="noopener">scruple.xyz</a> and refreshed about every 5 seconds. Approximate US dollar values use the Bitcoin spot price from CryptoCompare (with mempool.space and Coinbase as backups), refreshed every minute, and are shown for comparison only. satscruple is an independent tool and is not affiliated with or endorsed by Scruplex.</p>
   <h3>Disclaimer</h3>
   <div class="disclaimer">
   <p>Use at your own risk. Figures are for information only and are not financial advice or an offer to trade.</p>
@@ -146,11 +146,19 @@ $('menuBtn').onclick = () => about.showModal();
 $('closeBtn').onclick = () => about.close();
 about.addEventListener('click', e => { if (e.target === about) about.close(); });
 
-async function loadUsd() {
+async function getUsd() {
   try {
     const r = await fetch('/api/btcusd', { cache: 'no-store' });
-    if (!r.ok) throw 0;
-    btcUsd = (await r.json()).usd;
+    if (r.ok) { const u = parseFloat((await r.json()).usd); if (u > 0) return u; }
+  } catch {}
+  const r = await fetch('https://min-api.cryptocompare.com/data/price?fsym=BTC&tsyms=USD');
+  const u = parseFloat((await r.json()).USD);
+  if (u > 0) return u;
+  throw new Error('no price');
+}
+async function loadUsd() {
+  try {
+    btcUsd = await getUsd();
     $('btc').textContent = fmtUsd(btcUsd);
   } catch { if (!btcUsd) $('btc').textContent = 'unavailable'; }
   calc();
