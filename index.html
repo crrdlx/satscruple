@@ -146,15 +146,15 @@ $('menuBtn').onclick = () => about.showModal();
 $('closeBtn').onclick = () => about.close();
 about.addEventListener('click', e => { if (e.target === about) about.close(); });
 
+// Timeout via Promise.race, not AbortController: some wallet extensions wrap fetch
+// and fail with "AbortSignal object could not be cloned" when a signal is passed.
+const timeout = ms => new Promise((_, rej) => setTimeout(() => rej(new Error('timed out')), ms));
 async function tryUsd(url, pick) {
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
-  try {
-    const r = await fetch(url, { cache: 'no-store', signal: ctl.signal });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const u = parseFloat(pick(await r.json()));
-    if (!(u > 0)) throw new Error('no price in response');
-    return u;
-  } finally { clearTimeout(t); }
+  const r = await Promise.race([fetch(url, { cache: 'no-store' }), timeout(6000)]);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const u = parseFloat(pick(await r.json()));
+  if (!(u > 0)) throw new Error('no price in response');
+  return u;
 }
 async function getUsd() {
   const tries = [
@@ -164,7 +164,7 @@ async function getUsd() {
   const errs = [];
   for (const [url, pick] of tries) {
     try { return await tryUsd(url, pick); }
-    catch (e) { errs.push(url + ': ' + (e.name === 'AbortError' ? 'timed out' : e.message)); }
+    catch (e) { errs.push(url + ': ' + e.message); }
   }
   console.warn('satscruple: BTC price failed\n' + errs.join('\n'));
   throw new Error(errs.join(' | '));
