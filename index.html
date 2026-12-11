@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>satscruple · XSL ↔ sats converter</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1ec;--card:#fff;--ink:#1d2a24;--muted:#5d6b64;--line:#cfd8d2;--xsl:#4f8a64;--btc:#e8891a;--bad:#b3412f}
+@media (prefers-color-scheme:dark){:root{--bg:#17201c;--card:#1f2a25;--ink:#e6eee9;--muted:#9aaba2;--line:#34443c;--xsl:#7fc497;--btc:#f2a443;--bad:#e8806e;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Sora,system-ui,sans-serif;display:flex;justify-content:center;padding:2rem 1rem}
+main{width:100%;max-width:26rem}
+h1{font-size:1.35rem;margin:0 0 .25rem}
+.status{color:var(--muted);margin:0 0 1.5rem;font-size:.85rem;display:flex;align-items:center;gap:.45rem}
+.dot{width:.55rem;height:.55rem;border-radius:50%;background:var(--muted)}
+.live .dot{background:var(--xsl)} .err .dot{background:var(--bad)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem 1.1rem}
+label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:.35rem}
+.field{display:flex;align-items:center;border-bottom:3px solid var(--c);padding:.2rem 0}
+.field input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:600 1.9rem Sora,system-ui,sans-serif;outline:none}
+.field span{font-weight:700;color:var(--c)}
+.swap{text-align:center;color:var(--muted);margin:.6rem 0;font-size:1.3rem}
+.rate{margin-top:1.25rem}
+.rate input{width:100%;border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem;font:600 1rem Sora,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+.presets{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem;margin-top:.6rem}
+.presets button{border:1px solid var(--line);background:none;color:var(--ink);border-radius:10px;padding:.4rem .2rem;font:400 .75rem Sora,system-ui,sans-serif;cursor:pointer;line-height:1.4}
+.presets b{display:block;font-weight:600;font-size:.85rem}
+.presets button[aria-pressed="true"]{background:var(--xsl);border-color:var(--xsl);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--btc);outline-offset:2px}
+.facts{margin-top:1rem;font-size:.85rem;color:var(--muted);line-height:1.7}
+.facts b{color:var(--ink);font-weight:600}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.25rem}
+header h1{margin:0}
+.tag{margin:.1rem 0 0;font-size:.85rem;color:var(--muted)}
+.menu{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;width:2.4rem;height:2.4rem;display:grid;place-items:center;cursor:pointer}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:1.4rem 1.5rem;max-width:min(30rem,calc(100% - 2rem));font-size:.9rem;line-height:1.6}
+dialog::backdrop{background:rgba(10,16,13,.55)}
+dialog h2{font-size:1.15rem;margin:0 0 .5rem}
+dialog h3{font-size:.95rem;margin:1.1rem 0 .3rem}
+dialog p{margin:0 0 .5rem;color:var(--muted)}
+dialog a{color:var(--xsl)}
+.disclaimer{border-left:3px solid var(--btc);padding-left:.8rem}
+.close{margin-top:1rem;width:100%;border:0;border-radius:10px;padding:.65rem;background:var(--xsl);color:#fff;font:600 .9rem Sora,system-ui,sans-serif;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>satscruple</h1><p class="tag">XSL ↔ sats converter</p></div>
+<button class="menu" id="menuBtn" aria-label="About satscruple" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 4h14M2 9h14M2 14h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></header>
+<p class="status" id="status"><span class="dot"></span><span id="statusText">Connecting to Scruplex…</span></p>
+<div class="box">
+  <label for="xsl">Scruple</label>
+  <div class="field" style="--c:var(--xsl)"><input id="xsl" inputmode="decimal" value="1"><span>XSL</span></div>
+  <div class="swap" aria-hidden="true">⇅</div>
+  <label for="sats">Bitcoin</label>
+  <div class="field" style="--c:var(--btc)"><input id="sats" inputmode="decimal"><span>sats</span></div>
+</div>
+<div class="rate">
+  <label for="rate">Rate (sats per 1 XSL)</label>
+  <input id="rate" inputmode="decimal">
+  <div class="presets" id="presets">
+    <button data-k="last" aria-pressed="true">Last<b id="p-last">–</b></button>
+    <button data-k="bid" aria-pressed="false">Bid<b id="p-bid">–</b></button>
+    <button data-k="ask" aria-pressed="false">Ask<b id="p-ask">–</b></button>
+    <button data-k="mid" aria-pressed="false">Mid<b id="p-mid">–</b></button>
+  </div>
+</div>
+<div class="facts">
+  <div>1 XSL = <b id="f1">–</b></div>
+  <div>1 sat = <b id="f2">–</b></div>
+  <div>24h range <b id="range">–</b> · volume <b id="vol">–</b></div>
+</div>
+</main>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle">About satscruple</h2>
+  <p>satscruple is a quick calculator for converting between Scruple (XSL) and Bitcoin satoshis. Type an amount on either side, or pick which price to convert at: the last trade, the best bid, the best ask, or the midpoint between them. You can also enter your own rate.</p>
+  <h3>Where the prices come from</h3>
+  <p>Market data is pulled from the public order book of the Scruplex exchange at <a href="https://scruple.xyz" target="_blank" rel="noopener">scruple.xyz</a> and refreshed about every 5 seconds. satscruple is an independent tool and is not affiliated with or endorsed by Scruplex.</p>
+  <h3>Disclaimer</h3>
+  <div class="disclaimer">
+  <p>Use at your own risk. Figures are for information only and are not financial advice or an offer to trade.</p>
+  <p>No guarantees are made about the accuracy, completeness or availability of the data. Prices can be delayed, wrong or missing, and in a thin market they can move sharply between updates.</p>
+  <p>Always check the live order book on Scruplex before placing any trade. The author accepts no liability for losses arising from use of this tool.</p>
+  </div>
+  <button class="close" id="closeBtn">Close</button>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const num = s => parseFloat(String(s).replace(/,/g, ''));
+const fmt = (n, d = 8) => isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: d }) : '–';
+let mode = 'last', last = 'xsl', prices = {};
+
+function calc() {
+  const r = num($('rate').value);
+  if (last === 'xsl') $('sats').value = isFinite(r) ? fmt(num($('xsl').value) * r, 2) : '';
+  else $('xsl').value = isFinite(r) && r > 0 ? fmt(num($('sats').value) / r, 8) : '';
+  $('f1').textContent = isFinite(r) ? `${fmt(r, 2)} sats (${fmt(r / 1e8, 8)} BTC)` : '–';
+  $('f2').textContent = isFinite(r) && r > 0 ? `${fmt(1 / r, 8)} XSL` : '–';
+}
+function setMode(k) {
+  mode = k;
+  document.querySelectorAll('#presets button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
+  if (prices[k] != null) $('rate').value = prices[k];
+  calc();
+}
+function status(cls, text) { $('status').className = 'status ' + cls; $('statusText').textContent = text; }
+
+async function load() {
+  try {
+    const r = await fetch('/api/market', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    const bid = d.bids?.[0] ? num(d.bids[0].price) : null;
+    const ask = d.asks?.[0] ? num(d.asks[0].price) : null;
+    prices = {
+      last: d.trades?.[0] ? num(d.trades[0].price) : null,
+      bid, ask,
+      mid: bid != null && ask != null ? Math.round((bid + ask) / 2) : null
+    };
+    for (const k in prices) $('p-' + k).textContent = prices[k] != null ? fmt(prices[k], 0) : '–';
+    $('range').textContent = `${fmt(num(d.stats.low), 0)}–${fmt(num(d.stats.high), 0)} sats`;
+    $('vol').textContent = `${fmt(num(d.stats.volume) / 1e8, 2)} XSL`;
+    if (mode !== 'custom') setMode(mode);
+    const t = d.trades?.[0] ? new Date(d.trades[0].time).toLocaleTimeString() : '–';
+    status(d.paused ? 'err' : 'live', d.paused ? 'Trading is paused on Scruplex' : `Live · last trade at ${t}`);
+  } catch (e) {
+    status('err', `Can’t reach Scruplex (${e.message}). Showing the last known rate.`);
+  }
+}
+
+$('xsl').oninput = () => { last = 'xsl'; calc(); };
+$('sats').oninput = () => { last = 'sats'; calc(); };
+$('rate').oninput = () => { mode = 'custom'; document.querySelectorAll('#presets button').forEach(b => b.setAttribute('aria-pressed', 'false')); calc(); };
+$('presets').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.k); };
+
+const about = $('about');
+$('menuBtn').onclick = () => about.showModal();
+$('closeBtn').onclick = () => about.close();
+about.addEventListener('click', e => { if (e.target === about) about.close(); });
+
+load();
+setInterval(() => { if (!document.hidden) load(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>
