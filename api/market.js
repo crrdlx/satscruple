@@ -7,6 +7,8 @@ export async function GET() {
       status: r.status,
       headers: {
         'content-type': 'application/json',
+        // lets other sites (e.g. Satoshi Bitcoin Converter) read this feed
+        'access-control-allow-origin': '*',
         // Vercel's edge cache shares one upstream call across viewers for 3s
         'cache-control': 'public, s-maxage=3, stale-while-revalidate=10'
       }
