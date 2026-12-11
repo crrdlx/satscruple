@@ -86,6 +86,7 @@ dialog a{color:var(--xsl)}
   <p>Use at your own risk. Figures are for information only and are not financial advice or an offer to trade.</p>
   <p>No guarantees are made about the accuracy, completeness or availability of the data. Prices and dollar estimates can be delayed, wrong or missing, and in a thin market they can move sharply between updates.</p>
   <p>Always check the live order book on Scruplex before placing any trade. The author accepts no liability for losses arising from use of this tool.</p>
+  <p>This site uses StatCounter to count visits.</p>
   </div>
   <button class="close" id="closeBtn">Close</button>
 </dialog>
@@ -184,5 +185,22 @@ setInterval(() => { if (!document.hidden) load(); }, 5000);
 setInterval(() => { if (!document.hidden) loadUsd(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 </script>
+<!-- Default Statcounter code for satscruple.vercel.app
+https://satscruple.vercel.app -->
+<script type="text/javascript">
+var sc_project=13381239;
+var sc_invisible=1;
+var sc_security="7276044d";
+</script>
+<script type="text/javascript"
+src="https://www.statcounter.com/counter/counter.js"
+async></script>
+<noscript><div class="statcounter"><a title="Web Analytics"
+href="https://statcounter.com/" target="_blank"><img
+class="statcounter"
+src="https://c.statcounter.com/13381239/0/7276044d/1/"
+alt="Web Analytics"
+referrerPolicy="no-referrer-when-downgrade"></a></div></noscript>
+<!-- End of Statcounter Code -->
 </body>
 </html>
