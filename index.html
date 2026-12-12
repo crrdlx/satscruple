@@ -31,10 +31,10 @@ label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:.35rem}
 button:focus-visible,input:focus-visible{outline:2px solid var(--btc);outline-offset:2px}
 .facts{margin-top:1rem;font-size:.85rem;color:var(--muted);line-height:1.7}
 .facts b{color:var(--ink);font-weight:600}
-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.25rem}
+header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.25rem}
 header h1{margin:0}
 .tag{margin:.1rem 0 0;font-size:.85rem;color:var(--muted)}
-.menu{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;width:2.4rem;height:2.4rem;display:grid;place-items:center;cursor:pointer}
+.menu{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;width:2.4rem;height:2.4rem;display:grid;place-items:center;cursor:pointer}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:1.4rem 1.5rem;max-width:min(30rem,calc(100% - 2rem));font-size:.9rem;line-height:1.6}
 dialog::backdrop{background:rgba(10,16,13,.55)}
 dialog h2{font-size:1.15rem;margin:0 0 .5rem}
@@ -45,15 +45,17 @@ dialog a{color:var(--xsl)}
 .close{margin-top:1rem;width:100%;border:0;border-radius:10px;padding:.65rem;background:var(--xsl);color:#fff;font:600 .9rem Sora,system-ui,sans-serif;cursor:pointer}
 .usd{margin-top:.7rem;text-align:center;font-size:.95rem;color:var(--muted)}
 .usd b{color:var(--ink);font-weight:600}
-.url{margin-top:2rem;text-align:center;font-size:.7rem;color:var(--muted);opacity:.55;letter-spacing:.02em}
+.hr{display:flex;align-items:center;gap:.6rem;min-width:0}
+.url{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.7rem;color:var(--muted);opacity:.55;letter-spacing:.02em}
 .url a{color:inherit;text-decoration:none}
 .url a:hover{text-decoration:underline}
+@media (max-width:30rem){.tag{display:none}.url{font-size:.65rem}}
 </style>
 </head>
 <body>
 <main>
 <header><div><h1>satscruple</h1><p class="tag">XSL ↔ sats converter</p></div>
-<button class="menu" id="menuBtn" aria-label="About satscruple" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 4h14M2 9h14M2 14h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></header>
+<div class="hr"><p class="url"><a href="https://satscruple.vercel.app">satscruple.vercel.app</a></p><button class="menu" id="menuBtn" aria-label="About satscruple" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 4h14M2 9h14M2 14h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div></header>
 <p class="status" id="status"><span class="dot"></span><span id="statusText">Connecting to Scruplex…</span></p>
 <div class="box">
   <label for="xsl">Scruple</label>
@@ -79,7 +81,6 @@ dialog a{color:var(--xsl)}
   <div>1 BTC ≈ <b id="btc">–</b> (USD figures are approximate, for comparison only)</div>
   <div>24h range <b id="range">–</b> · volume <b id="vol">–</b></div>
 </div>
-<p class="url"><a href="https://satscruple.vercel.app">satscruple.vercel.app</a></p>
 </main>
 <dialog id="about" aria-labelledby="aboutTitle">
   <h2 id="aboutTitle">About satscruple</h2>
