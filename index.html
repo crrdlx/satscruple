@@ -17,9 +17,10 @@ h1{font-size:1.35rem;margin:0 0 .25rem}
 .live .dot{background:var(--xsl)} .err .dot{background:var(--bad)}
 .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem 1.1rem}
 label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:.35rem}
-.field{display:flex;align-items:center;border-bottom:3px solid var(--c);padding:.2rem 0}
-.field input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:600 1.9rem Sora,system-ui,sans-serif;outline:none}
-.field span{font-weight:700;color:var(--c)}
+.field{display:grid;grid-template-columns:3.2rem 1fr 3.2rem;align-items:center;border-bottom:3px solid var(--c);padding:.2rem 0}
+.field::before{content:""}
+.field input{min-width:0;width:100%;text-align:center;border:0;background:none;color:var(--ink);font:600 1.9rem Sora,system-ui,sans-serif;outline:none}
+.field span{font-weight:700;color:var(--c);justify-self:end}
 .swap{text-align:center;color:var(--muted);margin:.6rem 0;font-size:1.3rem}
 .rate{margin-top:1.25rem}
 .rate input{width:100%;border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem;font:600 1rem Sora,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
@@ -42,8 +43,11 @@ dialog p{margin:0 0 .5rem;color:var(--muted)}
 dialog a{color:var(--xsl)}
 .disclaimer{border-left:3px solid var(--btc);padding-left:.8rem}
 .close{margin-top:1rem;width:100%;border:0;border-radius:10px;padding:.65rem;background:var(--xsl);color:#fff;font:600 .9rem Sora,system-ui,sans-serif;cursor:pointer}
-.usd{margin-top:.7rem;font-size:.95rem;color:var(--muted)}
+.usd{margin-top:.7rem;text-align:center;font-size:.95rem;color:var(--muted)}
 .usd b{color:var(--ink);font-weight:600}
+.url{margin-top:2rem;text-align:center;font-size:.7rem;color:var(--muted);opacity:.55;letter-spacing:.02em}
+.url a{color:inherit;text-decoration:none}
+.url a:hover{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -75,6 +79,7 @@ dialog a{color:var(--xsl)}
   <div>1 BTC ≈ <b id="btc">–</b> (USD figures are approximate, for comparison only)</div>
   <div>24h range <b id="range">–</b> · volume <b id="vol">–</b></div>
 </div>
+<p class="url"><a href="https://satscruple.vercel.app">satscruple.vercel.app</a></p>
 </main>
 <dialog id="about" aria-labelledby="aboutTitle">
   <h2 id="aboutTitle">About satscruple</h2>
@@ -86,7 +91,6 @@ dialog a{color:var(--xsl)}
   <p>Use at your own risk. Figures are for information only and are not financial advice or an offer to trade.</p>
   <p>No guarantees are made about the accuracy, completeness or availability of the data. Prices and dollar estimates can be delayed, wrong or missing, and in a thin market they can move sharply between updates.</p>
   <p>Always check the live order book on Scruplex before placing any trade. The author accepts no liability for losses arising from use of this tool.</p>
-  <p>This site uses StatCounter to count visits.</p>
   </div>
   <button class="close" id="closeBtn">Close</button>
 </dialog>
@@ -188,9 +192,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) load
 <!-- Default Statcounter code for satscruple.vercel.app
 https://satscruple.vercel.app -->
 <script type="text/javascript">
-var sc_project=13381239;
-var sc_invisible=1;
-var sc_security="7276044d";
+var sc_project=13381239; 
+var sc_invisible=1; 
+var sc_security="7276044d"; 
 </script>
 <script type="text/javascript"
 src="https://www.statcounter.com/counter/counter.js"
