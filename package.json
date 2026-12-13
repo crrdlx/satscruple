@@ -1,1 +1,6 @@
-{ "name": "satscruple", "private": true, "type": "module" }
+{
+    "name": "satscruple",
+    "private": true,
+    "type": "module",
+    "dependencies": { "redis": "^4.7.0" }
+  }
