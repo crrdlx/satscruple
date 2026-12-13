@@ -49,6 +49,23 @@ dialog a{color:var(--xsl)}
 .url{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.7rem;color:var(--muted);opacity:.55;letter-spacing:.02em}
 .url a{color:inherit;text-decoration:none}
 .url a:hover{text-decoration:underline}
+.chart{margin-top:1.5rem;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.9rem 1rem 1rem}
+.chart-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.chart h2{font-size:.95rem;margin:0}
+.seg{display:flex;gap:.3rem}
+.seg button{border:1px solid var(--line);background:none;color:var(--ink);border-radius:8px;padding:.25rem .55rem;font:400 .75rem Sora,system-ui,sans-serif;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--xsl);border-color:var(--xsl);color:#fff}
+.readout{min-height:1.3rem;margin:.6rem 0 .2rem;font-size:.78rem;color:var(--muted);text-align:center}
+.plot svg{display:block;touch-action:pan-y}
+.empty{margin:2rem 0;text-align:center;color:var(--muted);font-size:.85rem}
+.cap{margin:.4rem 0 0;font-size:.7rem;color:var(--muted);text-align:center}
+.grid{stroke:var(--line);stroke-width:1}
+.ln{fill:none;stroke:var(--xsl);stroke-width:2;stroke-linejoin:round}
+.ar{fill:var(--xsl);opacity:.12}
+.dot{fill:var(--xsl)}
+.ax{fill:var(--muted);font:10px Sora,system-ui,sans-serif}
+.vl{stroke:var(--muted);stroke-dasharray:3 3}
+.vd{fill:var(--card);stroke:var(--xsl);stroke-width:2}
 @media (max-width:30rem){.tag{display:none}.url{font-size:.65rem}}
 </style>
 </head>
@@ -81,12 +98,25 @@ dialog a{color:var(--xsl)}
   <div>1 BTC ≈ <b id="btc">–</b> (USD figures are approximate, for comparison only)</div>
   <div>24h range <b id="range">–</b> · volume <b id="vol">–</b></div>
 </div>
+<section class="chart" aria-label="XSL price history">
+  <div class="chart-head"><h2>Price history</h2>
+    <div class="seg" id="ranges">
+      <button data-r="24h" aria-pressed="true">24H</button>
+      <button data-r="7d" aria-pressed="false">7D</button>
+      <button data-r="all" aria-pressed="false">All</button>
+      <button id="logBtn" aria-pressed="false" title="Logarithmic price scale">Log</button>
+    </div>
+  </div>
+  <div class="readout" id="readout"></div>
+  <div class="plot" id="plot"></div>
+  <p class="cap">XSL in sats, from recent Scruplex trades. Hover or drag to inspect.</p>
+</section>
 </main>
 <dialog id="about" aria-labelledby="aboutTitle">
   <h2 id="aboutTitle">About satscruple</h2>
   <p>satscruple is a quick calculator for converting between Scruple (XSL) and Bitcoin satoshis. Type an amount on either side, or pick which price to convert at: the last trade, the best bid, the best ask, or the midpoint between them. You can also enter your own rate.</p>
   <h3>Where the prices come from</h3>
-  <p>XSL prices are pulled from the public order book of the Scruplex exchange at <a href="https://scruple.xyz" target="_blank" rel="noopener">scruple.xyz</a> and refreshed about every 5 seconds. Approximate US dollar values use the Bitcoin spot price from mempool.space (with Coinbase and CoinGecko as backups), refreshed every minute, and are shown for comparison only. satscruple is an independent tool and is not affiliated with or endorsed by Scruplex.</p>
+  <p>XSL prices are pulled from the public order book of the Scruplex exchange at <a href="https://scruple.xyz" target="_blank" rel="noopener">scruple.xyz</a> and refreshed about every 5 seconds. Approximate US dollar values use the Bitcoin spot price from mempool.space (with Coinbase and CoinGecko as backups), refreshed every minute, and are shown for comparison only. The price chart is built from recent trades reported by Scruplex. satscruple is an independent tool and is not affiliated with or endorsed by Scruplex.</p>
   <h3>Disclaimer</h3>
   <div class="disclaimer">
   <p>Use at your own risk. Figures are for information only and are not financial advice or an offer to trade.</p>
@@ -132,6 +162,10 @@ async function load() {
       mid: bid != null && ask != null ? Math.round((bid + ask) / 2) : null
     };
     for (const k in prices) $('p-' + k).textContent = prices[k] != null ? fmt(prices[k], 0) : '–';
+    trades = (d.trades || []).map(x => ({ id: x.id, t: Date.parse(x.time), p: num(x.price), q: num(x.quantity) / 1e8, side: x.side }))
+      .filter(x => x.t && x.p > 0).sort((u, v) => u.t - v.t);
+    const sig = trades.length + ':' + (trades.length ? trades[trades.length - 1].id : '');
+    if (sig !== chartSig || Date.now() - chartAt > 60000) { chartSig = sig; chartAt = Date.now(); drawChart(); }
     $('range').textContent = `${fmt(num(d.stats.low), 0)}–${fmt(num(d.stats.high), 0)} sats`;
     $('vol').textContent = `${fmt(num(d.stats.volume) / 1e8, 2)} XSL`;
     if (mode !== 'custom') setMode(mode);
@@ -184,6 +218,82 @@ async function loadUsd() {
   } catch (e) { if (!btcUsd) { $('btc').textContent = 'unavailable'; $('btc').title = e.message; } }
   calc();
 }
+
+let range = '24h', logY = false, trades = [], chartSig = '', chartAt = 0;
+const DAY = 864e5;
+const fmtT = (t, long) => new Date(t).toLocaleString('en-US', long ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { hour: 'numeric', minute: '2-digit' });
+const fmtD = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const readoutFor = p => `${fmt(p.p, 0)} sats · ${fmt(p.q, 2)} XSL · ${p.side} · ${fmtT(p.t, true)}`;
+function defaultReadout() {
+  const l = trades[trades.length - 1];
+  $('readout').textContent = l ? 'Latest trade · ' + readoutFor(l) : '';
+}
+
+function drawChart() {
+  const box = $('plot');
+  const now = Date.now();
+  const span = { '24h': DAY, '7d': 7 * DAY, all: Infinity }[range];
+  const real = trades.filter(x => x.t >= now - span);
+  const prior = span === Infinity ? null : trades.filter(x => x.t < now - span).pop();
+  if (!real.length && !prior) { box.innerHTML = '<p class="empty">No trades yet.</p>'; $('readout').textContent = ''; return; }
+  const t0 = span === Infinity ? real[0].t : now - span, t1 = now;
+  const line = [];
+  if (prior) line.push({ t: t0, p: prior.p });
+  real.forEach(x => line.push(x));
+  line.push({ t: t1, p: line[line.length - 1].p });
+
+  const W = Math.max(box.clientWidth, 260), H = 190, L = 44, R = 8, T = 8, B = 22;
+  const ys = line.map(x => x.p), lo = Math.min(...ys), hi = Math.max(...ys);
+  const f = v => logY ? Math.log(v) : v;
+  let a = f(lo), b = f(hi);
+  const pad = (b - a) * 0.08 || (logY ? 0.1 : Math.max(lo * 0.05, 1));
+  a -= pad; b += pad;
+  if (!logY) a = Math.max(a, 0);
+  const x = t => L + (t - t0) / (t1 - t0) * (W - L - R);
+  const y = v => T + (1 - (f(v) - a) / (b - a)) * (H - T - B);
+
+  let d = `M${x(line[0].t)} ${y(line[0].p)}`;
+  for (let i = 1; i < line.length; i++) d += ` L${x(line[i].t)} ${y(line[i - 1].p)} L${x(line[i].t)} ${y(line[i].p)}`;
+  const area = d + ` L${x(t1)} ${H - B} L${x(t0)} ${H - B} Z`;
+
+  let grid = '';
+  for (let i = 0; i < 4; i++) {
+    const v = logY ? Math.exp(a + (b - a) * i / 3) : a + (b - a) * i / 3, yy = y(v);
+    grid += `<line class="grid" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/><text class="ax" x="${L - 6}" y="${yy + 3}" text-anchor="end">${fmt(Math.round(v), 0)}</text>`;
+  }
+  const label = (t1 - t0) <= DAY * 1.5 ? fmtT : fmtD;
+  [[t0, 'start'], [(t0 + t1) / 2, 'middle'], [t1, 'end']].forEach(([t, anc]) => {
+    grid += `<text class="ax" x="${x(t)}" y="${H - 6}" text-anchor="${anc}">${label(t)}</text>`;
+  });
+  const dots = real.map(p => `<circle class="dot" cx="${x(p.t)}" cy="${y(p.p)}" r="2.5"/>`).join('');
+
+  box.innerHTML = `<svg id="cv" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="XSL price in sats over the selected range, between ${fmt(lo, 0)} and ${fmt(hi, 0)}">${grid}<path class="ar" d="${area}"/><path class="ln" d="${d}"/>${dots}<line id="vl" class="vl" y1="${T}" y2="${H - B}" visibility="hidden"/><circle id="vd" class="vd" r="4" visibility="hidden"/></svg>`;
+
+  const svg = $('cv'), vl = $('vl'), vd = $('vd');
+  const show = e => {
+    if (!real.length) return;
+    const px = e.clientX - svg.getBoundingClientRect().left;
+    let best = real[0], bd = Infinity;
+    for (const p of real) { const dd = Math.abs(x(p.t) - px); if (dd < bd) { bd = dd; best = p; } }
+    vl.setAttribute('x1', x(best.t)); vl.setAttribute('x2', x(best.t));
+    vd.setAttribute('cx', x(best.t)); vd.setAttribute('cy', y(best.p));
+    vl.removeAttribute('visibility'); vd.removeAttribute('visibility');
+    $('readout').textContent = readoutFor(best);
+  };
+  const hide = () => { vl.setAttribute('visibility', 'hidden'); vd.setAttribute('visibility', 'hidden'); defaultReadout(); };
+  svg.addEventListener('pointermove', show);
+  svg.addEventListener('pointerdown', show);
+  svg.addEventListener('pointerleave', hide);
+  defaultReadout();
+}
+
+$('ranges').onclick = e => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  if (btn.id === 'logBtn') { logY = !logY; btn.setAttribute('aria-pressed', logY); }
+  else { range = btn.dataset.r; document.querySelectorAll('#ranges button[data-r]').forEach(x => x.setAttribute('aria-pressed', x === btn)); }
+  drawChart();
+};
+window.addEventListener('resize', drawChart);
 
 load(); loadUsd();
 setInterval(() => { if (!document.hidden) load(); }, 5000);
