@@ -110,7 +110,7 @@ dialog a{color:var(--xsl)}
   </div>
   <div class="readout" id="readout"></div>
   <div class="plot" id="plot"></div>
-  <p class="cap">XSL price from recent Scruplex trades. Dollar values use today’s BTC price. Hover or drag to inspect.</p>
+  <p class="cap" id="cap">XSL price from recent Scruplex trades. Dollar values use today’s BTC price. Hover or drag to inspect.</p>
 </section>
 </main>
 <dialog id="about" aria-labelledby="aboutTitle">
@@ -163,8 +163,9 @@ async function load() {
       mid: bid != null && ask != null ? Math.round((bid + ask) / 2) : null
     };
     for (const k in prices) $('p-' + k).textContent = prices[k] != null ? fmt(prices[k], 0) : '–';
-    trades = (d.trades || []).map(x => ({ id: x.id, t: Date.parse(x.time), p: num(x.price), q: num(x.quantity) / 1e8, side: x.side }))
-      .filter(x => x.t && x.p > 0).sort((u, v) => u.t - v.t);
+    live = (d.trades || []).map(x => ({ id: x.id, t: Date.parse(x.time), p: num(x.price), q: num(x.quantity) / 1e8, side: x.side }))
+      .filter(x => x.t && x.p > 0);
+    rebuild();
     const sig = trades.length + ':' + (trades.length ? trades[trades.length - 1].id : '');
     if (sig !== chartSig || Date.now() - chartAt > 60000) { chartSig = sig; chartAt = Date.now(); drawChart(); }
     $('range').textContent = `${fmt(num(d.stats.low), 0)}–${fmt(num(d.stats.high), 0)} sats`;
@@ -221,7 +222,24 @@ async function loadUsd() {
   if (trades.length) drawChart();
 }
 
-let range = '24h', logY = false, unitUsd = false, trades = [], chartSig = '', chartAt = 0;
+let range = '24h', logY = false, unitUsd = false, trades = [], live = [], archive = [], chartSig = '', chartAt = 0;
+const CAP = 'XSL price from recent Scruplex trades. Dollar values use today’s BTC price. Hover or drag to inspect.';
+function rebuild() {
+  const m = new Map();
+  for (const x of archive) m.set(x.id, x);
+  for (const x of live) m.set(x.id, x);
+  trades = [...m.values()].sort((u, v) => u.t - v.t || Number(u.id) - Number(v.id));
+}
+async function loadArchive() {
+  try {
+    const r = await fetch('/api/history', { cache: 'no-store' });
+    if (!r.ok) return;
+    archive = ((await r.json()).trades || [])
+      .map(x => ({ id: x.id, t: Date.parse(x.time), p: num(x.price), q: num(x.quantity) / 1e8, side: x.side }))
+      .filter(x => x.t && x.p > 0);
+    rebuild(); drawChart();
+  } catch {}
+}
 const DAY = 864e5;
 const fmtT = (t, long) => new Date(t).toLocaleString('en-US', long ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { hour: 'numeric', minute: '2-digit' });
 const fmtD = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -247,6 +265,8 @@ function drawChart() {
   line.push({ t: t1, p: line[line.length - 1].p });
 
   const showUsd = unitUsd && !!btcUsd;
+  const gap = span !== Infinity && !prior && real[0].t - t0 > (t1 - t0) * 0.05;
+  $('cap').textContent = gap ? `No earlier data is available: trades begin ${fmtT(real[0].t, true)}.` : CAP;
   const W = Math.max(box.clientWidth, 260), H = 190, L = showUsd ? 54 : 44, R = 8, T = 8, B = 22;
   const ys = line.map(x => x.p), lo = Math.min(...ys), hi = Math.max(...ys);
   const f = v => logY ? Math.log(v) : v;
@@ -259,7 +279,7 @@ function drawChart() {
 
   let d = `M${x(line[0].t)} ${y(line[0].p)}`;
   for (let i = 1; i < line.length; i++) d += ` L${x(line[i].t)} ${y(line[i - 1].p)} L${x(line[i].t)} ${y(line[i].p)}`;
-  const area = d + ` L${x(t1)} ${H - B} L${x(t0)} ${H - B} Z`;
+  const area = d + ` L${x(t1)} ${H - B} L${x(line[0].t)} ${H - B} Z`;
 
   let grid = '';
   for (let i = 0; i < 4; i++) {
@@ -301,9 +321,10 @@ $('ranges').onclick = e => {
 };
 window.addEventListener('resize', drawChart);
 
-load(); loadUsd();
+load(); loadUsd(); loadArchive();
 setInterval(() => { if (!document.hidden) load(); }, 5000);
 setInterval(() => { if (!document.hidden) loadUsd(); }, 60000);
+setInterval(() => { if (!document.hidden) loadArchive(); }, 120000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 </script>
 <!-- Default Statcounter code for satscruple.vercel.app
