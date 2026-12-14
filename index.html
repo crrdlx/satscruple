@@ -1,353 +1,768 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>satscruple · XSL ↔ sats converter</title>
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="icon" href="favicon.ico" sizes="48x48">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#eef1ec;--card:#fff;--ink:#1d2a24;--muted:#5d6b64;--line:#cfd8d2;--xsl:#4f8a64;--btc:#e8891a;--bad:#b3412f}
-@media (prefers-color-scheme:dark){:root{--bg:#17201c;--card:#1f2a25;--ink:#e6eee9;--muted:#9aaba2;--line:#34443c;--xsl:#7fc497;--btc:#f2a443;--bad:#e8806e;color-scheme:dark}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:Sora,system-ui,sans-serif;display:flex;justify-content:center;padding:2rem 1rem}
-main{width:100%;max-width:26rem}
-h1{font-size:1.35rem;margin:0 0 .25rem}
-.status{color:var(--muted);margin:0 0 1.5rem;font-size:.85rem;display:flex;align-items:center;gap:.45rem}
-.dot{width:.55rem;height:.55rem;border-radius:50%;background:var(--muted)}
-.live .dot{background:var(--xsl)} .err .dot{background:var(--bad)}
-.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem 1.1rem}
-label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:.35rem}
-.field{display:grid;grid-template-columns:3.2rem 1fr 3.2rem;align-items:center;border-bottom:3px solid var(--c);padding:.2rem 0}
-.field::before{content:""}
-.field input{min-width:0;width:100%;text-align:center;border:0;background:none;color:var(--ink);font:600 1.9rem Sora,system-ui,sans-serif;outline:none}
-.field span{font-weight:700;color:var(--c);justify-self:end}
-.swap{text-align:center;color:var(--muted);margin:.6rem 0;font-size:1.3rem}
-.rate{margin-top:1.25rem}
-.rate input{width:100%;border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem;font:600 1rem Sora,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
-.presets{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem;margin-top:.6rem}
-.presets button{border:1px solid var(--line);background:none;color:var(--ink);border-radius:10px;padding:.4rem .2rem;font:400 .75rem Sora,system-ui,sans-serif;cursor:pointer;line-height:1.4}
-.presets b{display:block;font-weight:600;font-size:.85rem}
-.presets button[aria-pressed="true"]{background:var(--xsl);border-color:var(--xsl);color:#fff}
-button:focus-visible,input:focus-visible{outline:2px solid var(--btc);outline-offset:2px}
-.facts{margin-top:1rem;font-size:.85rem;color:var(--muted);line-height:1.7}
-.facts b{color:var(--ink);font-weight:600}
-header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.25rem}
-header h1{margin:0}
-.brand{display:flex;align-items:center;gap:.6rem;min-width:0}
-.logo{width:2.1rem;height:2.1rem;flex:none}
-.tag{margin:.1rem 0 0;font-size:.85rem;color:var(--muted)}
-.menu{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;width:2.4rem;height:2.4rem;display:grid;place-items:center;cursor:pointer}
-dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:1.4rem 1.5rem;max-width:min(30rem,calc(100% - 2rem));font-size:.9rem;line-height:1.6}
-dialog::backdrop{background:rgba(10,16,13,.55)}
-dialog h2{font-size:1.15rem;margin:0 0 .5rem}
-dialog h3{font-size:.95rem;margin:1.1rem 0 .3rem}
-dialog p{margin:0 0 .5rem;color:var(--muted)}
-dialog a{color:var(--xsl)}
-.disclaimer{border-left:3px solid var(--btc);padding-left:.8rem}
-.close{margin-top:1rem;width:100%;border:0;border-radius:10px;padding:.65rem;background:var(--xsl);color:#fff;font:600 .9rem Sora,system-ui,sans-serif;cursor:pointer}
-.usd{margin-top:.7rem;text-align:center;font-size:.95rem;color:var(--muted)}
-.usd b{color:var(--ink);font-weight:600}
-.hr{display:flex;align-items:center;gap:.6rem;min-width:0}
-.url{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.7rem;color:var(--muted);opacity:.55;letter-spacing:.02em}
-.url a{color:inherit;text-decoration:none}
-.url a:hover{text-decoration:underline}
-.chart{margin-top:1.5rem;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.9rem 1rem 1rem}
-.chart-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
-.chart h2{font-size:.95rem;margin:0}
-.seg{display:flex;gap:.3rem}
-.seg button{border:1px solid var(--line);background:none;color:var(--ink);border-radius:8px;padding:.25rem .55rem;font:400 .75rem Sora,system-ui,sans-serif;cursor:pointer}
-.seg button[aria-pressed="true"]{background:var(--xsl);border-color:var(--xsl);color:#fff}
-.readout{min-height:1.3rem;margin:.6rem 0 .2rem;font-size:.78rem;color:var(--muted);text-align:center}
-.plot svg{display:block;touch-action:pan-y}
-.empty{margin:2rem 0;text-align:center;color:var(--muted);font-size:.85rem}
-.cap{margin:.4rem 0 0;font-size:.7rem;color:var(--muted);text-align:center}
-.grid{stroke:var(--line);stroke-width:1}
-.ln{fill:none;stroke:var(--xsl);stroke-width:2;stroke-linejoin:round}
-.ar{fill:var(--xsl);opacity:.12}
-.dot{fill:var(--xsl)}
-.ax{fill:var(--muted);font:10px Sora,system-ui,sans-serif}
-.vl{stroke:var(--muted);stroke-dasharray:3 3}
-.vd{fill:var(--card);stroke:var(--xsl);stroke-width:2}
-@media (max-width:30rem){.tag{display:none}.url{font-size:.6rem}.logo{width:1.7rem;height:1.7rem}.brand{gap:.5rem}header h1{font-size:1.15rem}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>satscruple · XSL ↔ sats converter</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.ico" sizes="48x48">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #eef1ec;
+      --card: #fff;
+      --ink: #1d2a24;
+      --muted: #5d6b64;
+      --line: #cfd8d2;
+      --xsl: #4f8a64;
+      --btc: #e8891a;
+      --bad: #b3412f
+    }
+
+    @media (prefers-color-scheme:dark) {
+      :root {
+        --bg: #17201c;
+        --card: #1f2a25;
+        --ink: #e6eee9;
+        --muted: #9aaba2;
+        --line: #34443c;
+        --xsl: #7fc497;
+        --btc: #f2a443;
+        --bad: #e8806e;
+        color-scheme: dark
+      }
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Sora, system-ui, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 2rem 1rem
+    }
+
+    main {
+      width: 100%;
+      max-width: 26rem
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      margin: 0 0 .25rem
+    }
+
+    .status {
+      color: var(--muted);
+      margin: 0 0 1.5rem;
+      font-size: .85rem;
+      display: flex;
+      align-items: center;
+      gap: .45rem
+    }
+
+    .dot {
+      width: .55rem;
+      height: .55rem;
+      border-radius: 50%;
+      background: var(--muted)
+    }
+
+    .live .dot {
+      background: var(--xsl)
+    }
+
+    .err .dot {
+      background: var(--bad)
+    }
+
+    .box {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1rem 1.1rem
+    }
+
+    label {
+      display: block;
+      font-size: .8rem;
+      color: var(--muted);
+      margin-bottom: .35rem
+    }
+
+    .field {
+      display: grid;
+      grid-template-columns: 3.2rem 1fr 3.2rem;
+      align-items: center;
+      border-bottom: 3px solid var(--c);
+      padding: .2rem 0
+    }
+
+    .field::before {
+      content: ""
+    }
+
+    .field input {
+      min-width: 0;
+      width: 100%;
+      text-align: center;
+      border: 0;
+      background: none;
+      color: var(--ink);
+      font: 600 1.9rem Sora, system-ui, sans-serif;
+      outline: none
+    }
+
+    .field span {
+      font-weight: 700;
+      color: var(--c);
+      justify-self: end
+    }
+
+    .swap {
+      text-align: center;
+      color: var(--muted);
+      margin: .6rem 0;
+      font-size: 1.3rem
+    }
+
+    .rate {
+      margin-top: 1.25rem
+    }
+
+    .rate input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: .55rem .7rem;
+      font: 600 1rem Sora, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink)
+    }
+
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: .4rem;
+      margin-top: .6rem
+    }
+
+    .presets button {
+      border: 1px solid var(--line);
+      background: none;
+      color: var(--ink);
+      border-radius: 10px;
+      padding: .4rem .2rem;
+      font: 400 .75rem Sora, system-ui, sans-serif;
+      cursor: pointer;
+      line-height: 1.4
+    }
+
+    .presets b {
+      display: block;
+      font-weight: 600;
+      font-size: .85rem
+    }
+
+    .presets button[aria-pressed="true"] {
+      background: var(--xsl);
+      border-color: var(--xsl);
+      color: #fff
+    }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--btc);
+      outline-offset: 2px
+    }
+
+    .facts {
+      margin-top: 1rem;
+      font-size: .85rem;
+      color: var(--muted);
+      line-height: 1.7
+    }
+
+    .facts b {
+      color: var(--ink);
+      font-weight: 600
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+      margin-bottom: .25rem
+    }
+
+    header h1 {
+      margin: 0
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      min-width: 0
+    }
+
+    .logo {
+      width: 2.1rem;
+      height: 2.1rem;
+      flex: none
+    }
+
+    .tag {
+      margin: .1rem 0 0;
+      font-size: .85rem;
+      color: var(--muted)
+    }
+
+    .menu {
+      flex: none;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 10px;
+      width: 2.4rem;
+      height: 2.4rem;
+      display: grid;
+      place-items: center;
+      cursor: pointer
+    }
+
+    dialog {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--card);
+      color: var(--ink);
+      padding: 1.4rem 1.5rem;
+      max-width: min(30rem, calc(100% - 2rem));
+      font-size: .9rem;
+      line-height: 1.6
+    }
+
+    dialog::backdrop {
+      background: rgba(10, 16, 13, .55)
+    }
+
+    dialog h2 {
+      font-size: 1.15rem;
+      margin: 0 0 .5rem
+    }
+
+    dialog h3 {
+      font-size: .95rem;
+      margin: 1.1rem 0 .3rem
+    }
+
+    dialog p {
+      margin: 0 0 .5rem;
+      color: var(--muted)
+    }
+
+    dialog a {
+      color: var(--xsl)
+    }
+
+    .disclaimer {
+      border-left: 3px solid var(--btc);
+      padding-left: .8rem
+    }
+
+    .close {
+      margin-top: 1rem;
+      width: 100%;
+      border: 0;
+      border-radius: 10px;
+      padding: .65rem;
+      background: var(--xsl);
+      color: #fff;
+      font: 600 .9rem Sora, system-ui, sans-serif;
+      cursor: pointer
+    }
+
+    .usd {
+      margin-top: .7rem;
+      text-align: center;
+      font-size: .95rem;
+      color: var(--muted)
+    }
+
+    .usd b {
+      color: var(--ink);
+      font-weight: 600
+    }
+
+    .hr {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      min-width: 0
+    }
+
+    .url {
+      margin: 0;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: .7rem;
+      color: var(--muted);
+      opacity: .55;
+      letter-spacing: .02em
+    }
+
+    .url a {
+      color: inherit;
+      text-decoration: none
+    }
+
+    .url a:hover {
+      text-decoration: underline
+    }
+
+    .chart {
+      margin-top: 1.5rem;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: .9rem 1rem 1rem
+    }
+
+    .chart-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+      flex-wrap: wrap
+    }
+
+    .chart h2 {
+      font-size: .95rem;
+      margin: 0
+    }
+
+    .seg {
+      display: flex;
+      gap: .3rem
+    }
+
+    .seg button {
+      border: 1px solid var(--line);
+      background: none;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: .25rem .55rem;
+      font: 400 .75rem Sora, system-ui, sans-serif;
+      cursor: pointer
+    }
+
+    .seg button[aria-pressed="true"] {
+      background: var(--xsl);
+      border-color: var(--xsl);
+      color: #fff
+    }
+
+    .readout {
+      min-height: 1.3rem;
+      margin: .6rem 0 .2rem;
+      font-size: .78rem;
+      color: var(--muted);
+      text-align: center
+    }
+
+    .plot svg {
+      display: block;
+      touch-action: pan-y
+    }
+
+    .empty {
+      margin: 2rem 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: .85rem
+    }
+
+    .cap {
+      margin: .4rem 0 0;
+      font-size: .7rem;
+      color: var(--muted);
+      text-align: center
+    }
+
+    .grid {
+      stroke: var(--line);
+      stroke-width: 1
+    }
+
+    .ln {
+      fill: none;
+      stroke: var(--xsl);
+      stroke-width: 2;
+      stroke-linejoin: round
+    }
+
+    .ar {
+      fill: var(--xsl);
+      opacity: .12
+    }
+
+    .dot {
+      fill: var(--xsl)
+    }
+
+    .ax {
+      fill: var(--muted);
+      font: 10px Sora, system-ui, sans-serif
+    }
+
+    .vl {
+      stroke: var(--muted);
+      stroke-dasharray: 3 3
+    }
+
+    .vd {
+      fill: var(--card);
+      stroke: var(--xsl);
+      stroke-width: 2
+    }
+
+    @media (max-width:30rem) {
+      .tag {
+        display: none
+      }
+
+      .url {
+        font-size: .6rem
+      }
+
+      .logo {
+        width: 1.7rem;
+        height: 1.7rem
+      }
+
+      .brand {
+        gap: .5rem
+      }
+
+      header h1 {
+        font-size: 1.15rem
+      }
+    }
+  </style>
 </head>
+
 <body>
-<main>
-<header><div class="brand"><img class="logo" src="favicon.svg" alt="" width="34" height="34"><div><h1>satscruple</h1><p class="tag">XSL ↔ sats converter</p></div></div>
-<div class="hr"><p class="url"><a href="https://satscruple.vercel.app">satscruple.vercel.app</a></p><button class="menu" id="menuBtn" aria-label="About satscruple" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 4h14M2 9h14M2 14h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div></header>
-<p class="status" id="status"><span class="dot"></span><span id="statusText">Connecting to Scruplex…</span></p>
-<div class="box">
-  <label for="xsl">Scruple</label>
-  <div class="field" style="--c:var(--xsl)"><input id="xsl" inputmode="decimal" value="1"><span>XSL</span></div>
-  <div class="swap" aria-hidden="true">⇅</div>
-  <label for="sats">Bitcoin</label>
-  <div class="field" style="--c:var(--btc)"><input id="sats" inputmode="decimal"><span>sats</span></div>
-  <div class="usd">≈ <b id="usd">–</b> USD</div>
-</div>
-<div class="rate">
-  <label for="rate">Rate (sats per 1 XSL)</label>
-  <input id="rate" inputmode="decimal">
-  <div class="presets" id="presets">
-    <button data-k="last" aria-pressed="true">Last<b id="p-last">–</b></button>
-    <button data-k="bid" aria-pressed="false">Bid<b id="p-bid">–</b></button>
-    <button data-k="ask" aria-pressed="false">Ask<b id="p-ask">–</b></button>
-    <button data-k="mid" aria-pressed="false">Mid<b id="p-mid">–</b></button>
-  </div>
-</div>
-<div class="facts">
-  <div>1 XSL = <b id="f1">–</b></div>
-  <div>1 sat = <b id="f2">–</b></div>
-  <div>1 BTC ≈ <b id="btc">–</b> (USD figures are approximate, for comparison only)</div>
-  <div>24h range <b id="range">–</b> · volume <b id="vol">–</b></div>
-</div>
-<section class="chart" aria-label="XSL price history">
-  <div class="chart-head"><h2>Price history</h2>
-    <div class="seg" id="ranges">
-      <button data-r="24h" aria-pressed="true">24H</button>
-      <button data-r="7d" aria-pressed="false">7D</button>
-      <button data-r="all" aria-pressed="false">All</button>
-      <button id="usdBtn" aria-pressed="false" title="Show the price axis in US dollars">USD</button>
-      <button id="logBtn" aria-pressed="false" title="Logarithmic price scale">Log</button>
+  <main>
+    <header>
+      <div class="brand"><img class="logo" src="favicon.svg" alt="" width="34" height="34">
+        <div>
+          <h1>satscruple</h1>
+          <p class="tag">XSL ↔ sats converter</p>
+        </div>
+      </div>
+      <div class="hr">
+        <p class="url"><a href="https://satscruple.vercel.app">satscruple.vercel.app</a></p><button class="menu"
+          id="menuBtn" aria-label="About satscruple" aria-haspopup="dialog"><svg width="18" height="18"
+            viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M2 4h14M2 9h14M2 14h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg></button>
+      </div>
+    </header>
+    <p class="status" id="status"><span class="dot"></span><span id="statusText">Connecting to Scruplex…</span></p>
+    <div class="box">
+      <label for="xsl">Scruple</label>
+      <div class="field" style="--c:var(--xsl)"><input id="xsl" inputmode="decimal" value="1"><span>XSL</span></div>
+      <div class="swap" aria-hidden="true">⇅</div>
+      <label for="sats">Bitcoin</label>
+      <div class="field" style="--c:var(--btc)"><input id="sats" inputmode="decimal"><span>sats</span></div>
+      <div class="usd">≈ <b id="usd">–</b> USD</div>
     </div>
-  </div>
-  <div class="readout" id="readout"></div>
-  <div class="plot" id="plot"></div>
-  <p class="cap" id="cap">XSL price from recent Scruplex trades. Dollar values use today’s BTC price. Hover or drag to inspect.</p>
-</section>
-</main>
-<dialog id="about" aria-labelledby="aboutTitle">
-  <h2 id="aboutTitle">About satscruple</h2>
-  <p>satscruple is a quick calculator for converting between Scruple (XSL) and Bitcoin satoshis. Type an amount on either side, or pick which price to convert at: the last trade, the best bid, the best ask, or the midpoint between them. You can also enter your own rate.</p>
-  <h3>Where the prices come from</h3>
-  <p>XSL prices are pulled from the public order book of the Scruplex exchange at <a href="https://scruple.xyz" target="_blank" rel="noopener">scruple.xyz</a> and refreshed about every 5 seconds. Approximate US dollar values use the Bitcoin spot price from mempool.space (with Coinbase and CoinGecko as backups), refreshed every minute, and are shown for comparison only. The price chart is built from recent trades reported by Scruplex. satscruple is an independent tool and is not affiliated with or endorsed by Scruplex.</p>
-  <h3>Disclaimer</h3>
-  <div class="disclaimer">
-  <p>Use at your own risk. Figures are for information only and are not financial advice or an offer to trade.</p>
-  <p>No guarantees are made about the accuracy, completeness or availability of the data. Prices and dollar estimates can be delayed, wrong or missing, and in a thin market they can move sharply between updates.</p>
-  <p>Always check the live order book on Scruplex before placing any trade. The author accepts no liability for losses arising from use of this tool.</p>
-  </div>
-  <button class="close" id="closeBtn">Close</button>
-</dialog>
-<script>
-const $ = id => document.getElementById(id);
-const num = s => parseFloat(String(s).replace(/,/g, ''));
-const fmt = (n, d = 8) => isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: d }) : '–';
-let mode = 'last', last = 'xsl', prices = {}, btcUsd = null;
-const fmtUsd = n => !isFinite(n) ? '–' : '$' + n.toLocaleString('en-US', n >= 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumSignificantDigits: 3 });
+    <div class="rate">
+      <label for="rate">Rate (sats per 1 XSL)</label>
+      <input id="rate" inputmode="decimal">
+      <div class="presets" id="presets">
+        <button data-k="last" aria-pressed="true">Last<b id="p-last">–</b></button>
+        <button data-k="bid" aria-pressed="false">Bid<b id="p-bid">–</b></button>
+        <button data-k="ask" aria-pressed="false">Ask<b id="p-ask">–</b></button>
+        <button data-k="mid" aria-pressed="false">Mid<b id="p-mid">–</b></button>
+      </div>
+    </div>
+    <div class="facts">
+      <div>1 XSL = <b id="f1">–</b></div>
+      <div>1 sat = <b id="f2">–</b></div>
+      <div>1 BTC ≈ <b id="btc">–</b> (USD figures are approximate, for comparison only)</div>
+      <div>24h range <b id="range">–</b> · volume <b id="vol">–</b></div>
+    </div>
+    <section class="chart" aria-label="XSL price history">
+      <div class="chart-head">
+        <h2>Price history</h2>
+        <div class="seg" id="ranges">
+          <button data-r="24h" aria-pressed="true">24H</button>
+          <button data-r="7d" aria-pressed="false">7D</button>
+          <button data-r="all" aria-pressed="false">All</button>
+          <button id="usdBtn" aria-pressed="false" title="Show the price axis in US dollars">USD</button>
+          <button id="logBtn" aria-pressed="false" title="Logarithmic price scale">Log</button>
+        </div>
+      </div>
+      <div class="readout" id="readout"></div>
+      <div class="plot" id="plot"></div>
+      <p class="cap" id="cap">XSL price from recent Scruplex trades. Dollar values use today’s BTC price. Hover or drag
+        to inspect.</p>
+    </section>
+  </main>
+  <dialog id="about" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">About satscruple</h2>
+    <p>satscruple is a quick calculator for converting between Scruple (XSL) and Bitcoin satoshis. Type an amount on
+      either side, or pick which price to convert at: the last trade, the best bid, the best ask, or the midpoint
+      between them. You can also enter your own rate.</p>
+    <h3>Where the prices come from</h3>
+    <p>XSL prices are pulled from the public order book of the Scruplex exchange at <a href="https://scruple.xyz"
+        target="_blank" rel="noopener">scruple.xyz</a> and refreshed about every 5 seconds. Approximate US dollar values
+      use the Bitcoin spot price from mempool.space (with Coinbase and CoinGecko as backups), refreshed every minute,
+      and are shown for comparison only. The price chart is built from recent trades reported by Scruplex. satscruple is
+      an independent tool and is not affiliated with or endorsed by Scruplex.</p>
+    <h3>Got questions?</h3>
+    <p>
+      Official forum: <a href="https://talk.scruple.money" target="_blank" rel="noopener">talk.scruple.money</a> (5000
+      grains to join)<br>
+      Unofficial forum: <a href="https://scruple.boards.net" target="_blank" rel="noopener">scruple.boards.net</a>
+      (free)
+    </p>
+    <h3>Disclaimer</h3>
+    <div class="disclaimer">
+      <p>Use at your own risk. Figures are for information only and are not financial advice or an offer to trade.</p>
+      <p>No guarantees are made about the accuracy, completeness or availability of the data. Prices and dollar
+        estimates can be delayed, wrong or missing, and in a thin market they can move sharply between updates.</p>
+      <p>Always check the live order book on Scruplex before placing any trade. The author accepts no liability for
+        losses arising from use of this tool.</p>
+    </div>
+    <button class="close" id="closeBtn">Close</button>
+  </dialog>
+  <script>
+    const $ = id => document.getElementById(id);
+    const num = s => parseFloat(String(s).replace(/,/g, ''));
+    const fmt = (n, d = 8) => isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: d }) : '–';
+    let mode = 'last', last = 'xsl', prices = {}, btcUsd = null;
+    const fmtUsd = n => !isFinite(n) ? '–' : '$' + n.toLocaleString('en-US', n >= 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumSignificantDigits: 3 });
 
-function calc() {
-  const r = num($('rate').value);
-  if (last === 'xsl') $('sats').value = isFinite(r) ? fmt(num($('xsl').value) * r, 2) : '';
-  else $('xsl').value = isFinite(r) && r > 0 ? fmt(num($('sats').value) / r, 8) : '';
-  const usdPerSat = btcUsd ? btcUsd / 1e8 : NaN;
-  $('usd').textContent = fmtUsd(num($('sats').value) * usdPerSat);
-  $('f1').textContent = isFinite(r) ? `${fmt(r, 2)} sats (${fmt(r / 1e8, 8)} BTC)` + (btcUsd ? ` ≈ ${fmtUsd(r * usdPerSat)}` : '') : '–';
-  $('f2').textContent = isFinite(r) && r > 0 ? `${fmt(1 / r, 8)} XSL` + (btcUsd ? ` ≈ ${fmtUsd(usdPerSat)}` : '') : '–';
-}
-function setMode(k) {
-  mode = k;
-  document.querySelectorAll('#presets button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
-  if (prices[k] != null) $('rate').value = prices[k];
-  calc();
-}
-function status(cls, text) { $('status').className = 'status ' + cls; $('statusText').textContent = text; }
+    function calc() {
+      const r = num($('rate').value);
+      if (last === 'xsl') $('sats').value = isFinite(r) ? fmt(num($('xsl').value) * r, 2) : '';
+      else $('xsl').value = isFinite(r) && r > 0 ? fmt(num($('sats').value) / r, 8) : '';
+      const usdPerSat = btcUsd ? btcUsd / 1e8 : NaN;
+      $('usd').textContent = fmtUsd(num($('sats').value) * usdPerSat);
+      $('f1').textContent = isFinite(r) ? `${fmt(r, 2)} sats (${fmt(r / 1e8, 8)} BTC)` + (btcUsd ? ` ≈ ${fmtUsd(r * usdPerSat)}` : '') : '–';
+      $('f2').textContent = isFinite(r) && r > 0 ? `${fmt(1 / r, 8)} XSL` + (btcUsd ? ` ≈ ${fmtUsd(usdPerSat)}` : '') : '–';
+    }
+    function setMode(k) {
+      mode = k;
+      document.querySelectorAll('#presets button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
+      if (prices[k] != null) $('rate').value = prices[k];
+      calc();
+    }
+    function status(cls, text) { $('status').className = 'status ' + cls; $('statusText').textContent = text; }
 
-async function load() {
-  try {
-    const r = await fetch('/api/market', { cache: 'no-store' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const d = await r.json();
-    const bid = d.bids?.[0] ? num(d.bids[0].price) : null;
-    const ask = d.asks?.[0] ? num(d.asks[0].price) : null;
-    prices = {
-      last: d.trades?.[0] ? num(d.trades[0].price) : null,
-      bid, ask,
-      mid: bid != null && ask != null ? Math.round((bid + ask) / 2) : null
+    async function load() {
+      try {
+        const r = await fetch('/api/market', { cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const d = await r.json();
+        const bid = d.bids?.[0] ? num(d.bids[0].price) : null;
+        const ask = d.asks?.[0] ? num(d.asks[0].price) : null;
+        prices = {
+          last: d.trades?.[0] ? num(d.trades[0].price) : null,
+          bid, ask,
+          mid: bid != null && ask != null ? Math.round((bid + ask) / 2) : null
+        };
+        for (const k in prices) $('p-' + k).textContent = prices[k] != null ? fmt(prices[k], 0) : '–';
+        live = (d.trades || []).map(x => ({ id: x.id, t: Date.parse(x.time), p: num(x.price), q: num(x.quantity) / 1e8, side: x.side }))
+          .filter(x => x.t && x.p > 0);
+        rebuild();
+        const sig = trades.length + ':' + (trades.length ? trades[trades.length - 1].id : '');
+        if (sig !== chartSig || Date.now() - chartAt > 60000) { chartSig = sig; chartAt = Date.now(); drawChart(); }
+        $('range').textContent = `${fmt(num(d.stats.low), 0)}–${fmt(num(d.stats.high), 0)} sats`;
+        $('vol').textContent = `${fmt(num(d.stats.volume) / 1e8, 2)} XSL`;
+        if (mode !== 'custom') setMode(mode);
+        const t = d.trades?.[0] ? new Date(d.trades[0].time).toLocaleTimeString() : '–';
+        status(d.paused ? 'err' : 'live', d.paused ? 'Trading is paused on Scruplex' : `Live · last trade at ${t}`);
+      } catch (e) {
+        status('err', `Can’t reach Scruplex (${e.message}). Showing the last known rate.`);
+      }
+    }
+
+    $('xsl').oninput = () => { last = 'xsl'; calc(); };
+    $('sats').oninput = () => { last = 'sats'; calc(); };
+    $('rate').oninput = () => { mode = 'custom'; document.querySelectorAll('#presets button').forEach(b => b.setAttribute('aria-pressed', 'false')); calc(); };
+    $('presets').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.k); };
+
+    const about = $('about');
+    $('menuBtn').onclick = () => about.showModal();
+    $('closeBtn').onclick = () => about.close();
+    about.addEventListener('click', e => { if (e.target === about) about.close(); });
+
+    // Timeout via Promise.race, not AbortController: some wallet extensions wrap fetch
+    // and fail with "AbortSignal object could not be cloned" when a signal is passed.
+    const timeout = ms => new Promise((_, rej) => setTimeout(() => rej(new Error('timed out')), ms));
+    async function tryUsd(url, pick) {
+      const r = await Promise.race([fetch(url, { cache: 'no-store' }), timeout(6000)]);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const u = parseFloat(pick(await r.json()));
+      if (!(u > 0)) throw new Error('no price in response');
+      return u;
+    }
+    async function getUsd() {
+      const tries = [
+        ['/api/btcusd', d => d.usd],
+        ['https://mempool.space/api/v1/prices', d => d.USD],
+        ['https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd', d => d.bitcoin.usd],
+        ['https://api.coinbase.com/v2/prices/BTC-USD/spot', d => d.data.amount]
+      ];
+      const errs = [];
+      for (const [url, pick] of tries) {
+        try { return await tryUsd(url, pick); }
+        catch (e) { errs.push(url + ': ' + e.message); }
+      }
+      console.warn('satscruple: BTC price failed\n' + errs.join('\n'));
+      throw new Error(errs.join(' | '));
+    }
+    async function loadUsd() {
+      try {
+        btcUsd = await getUsd();
+        $('btc').textContent = fmtUsd(btcUsd);
+      } catch (e) { if (!btcUsd) { $('btc').textContent = 'unavailable'; $('btc').title = e.message; } }
+      calc();
+      if (trades.length) drawChart();
+    }
+
+    let range = '24h', logY = false, unitUsd = false, trades = [], live = [], archive = [], chartSig = '', chartAt = 0;
+    const CAP = 'XSL price from recent Scruplex trades. Dollar values use today’s BTC price. Hover or drag to inspect.';
+    function rebuild() {
+      const m = new Map();
+      for (const x of archive) m.set(x.id, x);
+      for (const x of live) m.set(x.id, x);
+      trades = [...m.values()].sort((u, v) => u.t - v.t || Number(u.id) - Number(v.id));
+    }
+    async function loadArchive() {
+      try {
+        const r = await fetch('/api/history', { cache: 'no-store' });
+        if (!r.ok) return;
+        archive = ((await r.json()).trades || [])
+          .map(x => ({ id: x.id, t: Date.parse(x.time), p: num(x.price), q: num(x.quantity) / 1e8, side: x.side }))
+          .filter(x => x.t && x.p > 0);
+        rebuild(); drawChart();
+      } catch { }
+    }
+    const DAY = 864e5;
+    const fmtT = (t, long) => new Date(t).toLocaleString('en-US', long ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { hour: 'numeric', minute: '2-digit' });
+    const fmtD = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const satsUsd = sats => btcUsd ? ` (≈ ${fmtUsd(sats * btcUsd / 1e8)})` : '';
+    const axisUsd = n => n >= 100 ? '$' + Math.round(n).toLocaleString('en-US') : fmtUsd(n);
+    const readoutFor = p => `${fmt(p.p, 0)} sats${satsUsd(p.p)} · ${fmt(p.q, 2)} XSL${satsUsd(p.p * p.q)} · ${p.side} · ${fmtT(p.t, true)}`;
+    function defaultReadout() {
+      const l = trades[trades.length - 1];
+      $('readout').textContent = l ? 'Latest trade · ' + readoutFor(l) : '';
+    }
+
+    function drawChart() {
+      const box = $('plot');
+      const now = Date.now();
+      const span = { '24h': DAY, '7d': 7 * DAY, all: Infinity }[range];
+      const real = trades.filter(x => x.t >= now - span);
+      const prior = span === Infinity ? null : trades.filter(x => x.t < now - span).pop();
+      if (!real.length && !prior) { box.innerHTML = '<p class="empty">No trades yet.</p>'; $('readout').textContent = ''; return; }
+      const t0 = span === Infinity ? real[0].t : now - span, t1 = now;
+      const line = [];
+      if (prior) line.push({ t: t0, p: prior.p });
+      real.forEach(x => line.push(x));
+      line.push({ t: t1, p: line[line.length - 1].p });
+
+      const showUsd = unitUsd && !!btcUsd;
+      const gap = span !== Infinity && !prior && real[0].t - t0 > (t1 - t0) * 0.05;
+      $('cap').textContent = gap ? `No earlier data is available: trades begin ${fmtT(real[0].t, true)}.` : CAP;
+      const W = Math.max(box.clientWidth, 260), H = 190, L = showUsd ? 54 : 44, R = 8, T = 8, B = 22;
+      const ys = line.map(x => x.p), lo = Math.min(...ys), hi = Math.max(...ys);
+      const f = v => logY ? Math.log(v) : v;
+      let a = f(lo), b = f(hi);
+      const pad = (b - a) * 0.08 || (logY ? 0.1 : Math.max(lo * 0.05, 1));
+      a -= pad; b += pad;
+      if (!logY) a = Math.max(a, 0);
+      const x = t => L + (t - t0) / (t1 - t0) * (W - L - R);
+      const y = v => T + (1 - (f(v) - a) / (b - a)) * (H - T - B);
+
+      let d = `M${x(line[0].t)} ${y(line[0].p)}`;
+      for (let i = 1; i < line.length; i++) d += ` L${x(line[i].t)} ${y(line[i - 1].p)} L${x(line[i].t)} ${y(line[i].p)}`;
+      const area = d + ` L${x(t1)} ${H - B} L${x(line[0].t)} ${H - B} Z`;
+
+      let grid = '';
+      for (let i = 0; i < 4; i++) {
+        const v = logY ? Math.exp(a + (b - a) * i / 3) : a + (b - a) * i / 3, yy = y(v);
+        grid += `<line class="grid" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/><text class="ax" x="${L - 6}" y="${yy + 3}" text-anchor="end">${showUsd ? axisUsd(v * btcUsd / 1e8) : fmt(Math.round(v), 0)}</text>`;
+      }
+      const label = (t1 - t0) <= DAY * 1.5 ? fmtT : fmtD;
+      [[t0, 'start'], [(t0 + t1) / 2, 'middle'], [t1, 'end']].forEach(([t, anc]) => {
+        grid += `<text class="ax" x="${x(t)}" y="${H - 6}" text-anchor="${anc}">${label(t)}</text>`;
+      });
+      const dots = real.map(p => `<circle class="dot" cx="${x(p.t)}" cy="${y(p.p)}" r="2.5"/>`).join('');
+
+      box.innerHTML = `<svg id="cv" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="XSL price over the selected range, between ${fmt(lo, 0)} and ${fmt(hi, 0)} sats">${grid}<path class="ar" d="${area}"/><path class="ln" d="${d}"/>${dots}<line id="vl" class="vl" y1="${T}" y2="${H - B}" visibility="hidden"/><circle id="vd" class="vd" r="4" visibility="hidden"/></svg>`;
+
+      const svg = $('cv'), vl = $('vl'), vd = $('vd');
+      const show = e => {
+        if (!real.length) return;
+        const px = e.clientX - svg.getBoundingClientRect().left;
+        let best = real[0], bd = Infinity;
+        for (const p of real) { const dd = Math.abs(x(p.t) - px); if (dd < bd) { bd = dd; best = p; } }
+        vl.setAttribute('x1', x(best.t)); vl.setAttribute('x2', x(best.t));
+        vd.setAttribute('cx', x(best.t)); vd.setAttribute('cy', y(best.p));
+        vl.removeAttribute('visibility'); vd.removeAttribute('visibility');
+        $('readout').textContent = readoutFor(best);
+      };
+      const hide = () => { vl.setAttribute('visibility', 'hidden'); vd.setAttribute('visibility', 'hidden'); defaultReadout(); };
+      svg.addEventListener('pointermove', show);
+      svg.addEventListener('pointerdown', show);
+      svg.addEventListener('pointerleave', hide);
+      defaultReadout();
+    }
+
+    $('ranges').onclick = e => {
+      const btn = e.target.closest('button'); if (!btn) return;
+      if (btn.id === 'logBtn') { logY = !logY; btn.setAttribute('aria-pressed', logY); }
+      else if (btn.id === 'usdBtn') { unitUsd = !unitUsd; btn.setAttribute('aria-pressed', unitUsd); }
+      else { range = btn.dataset.r; document.querySelectorAll('#ranges button[data-r]').forEach(x => x.setAttribute('aria-pressed', x === btn)); }
+      drawChart();
     };
-    for (const k in prices) $('p-' + k).textContent = prices[k] != null ? fmt(prices[k], 0) : '–';
-    live = (d.trades || []).map(x => ({ id: x.id, t: Date.parse(x.time), p: num(x.price), q: num(x.quantity) / 1e8, side: x.side }))
-      .filter(x => x.t && x.p > 0);
-    rebuild();
-    const sig = trades.length + ':' + (trades.length ? trades[trades.length - 1].id : '');
-    if (sig !== chartSig || Date.now() - chartAt > 60000) { chartSig = sig; chartAt = Date.now(); drawChart(); }
-    $('range').textContent = `${fmt(num(d.stats.low), 0)}–${fmt(num(d.stats.high), 0)} sats`;
-    $('vol').textContent = `${fmt(num(d.stats.volume) / 1e8, 2)} XSL`;
-    if (mode !== 'custom') setMode(mode);
-    const t = d.trades?.[0] ? new Date(d.trades[0].time).toLocaleTimeString() : '–';
-    status(d.paused ? 'err' : 'live', d.paused ? 'Trading is paused on Scruplex' : `Live · last trade at ${t}`);
-  } catch (e) {
-    status('err', `Can’t reach Scruplex (${e.message}). Showing the last known rate.`);
-  }
-}
+    window.addEventListener('resize', drawChart);
 
-$('xsl').oninput = () => { last = 'xsl'; calc(); };
-$('sats').oninput = () => { last = 'sats'; calc(); };
-$('rate').oninput = () => { mode = 'custom'; document.querySelectorAll('#presets button').forEach(b => b.setAttribute('aria-pressed', 'false')); calc(); };
-$('presets').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.k); };
-
-const about = $('about');
-$('menuBtn').onclick = () => about.showModal();
-$('closeBtn').onclick = () => about.close();
-about.addEventListener('click', e => { if (e.target === about) about.close(); });
-
-// Timeout via Promise.race, not AbortController: some wallet extensions wrap fetch
-// and fail with "AbortSignal object could not be cloned" when a signal is passed.
-const timeout = ms => new Promise((_, rej) => setTimeout(() => rej(new Error('timed out')), ms));
-async function tryUsd(url, pick) {
-  const r = await Promise.race([fetch(url, { cache: 'no-store' }), timeout(6000)]);
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const u = parseFloat(pick(await r.json()));
-  if (!(u > 0)) throw new Error('no price in response');
-  return u;
-}
-async function getUsd() {
-  const tries = [
-    ['/api/btcusd', d => d.usd],
-    ['https://mempool.space/api/v1/prices', d => d.USD],
-    ['https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd', d => d.bitcoin.usd],
-    ['https://api.coinbase.com/v2/prices/BTC-USD/spot', d => d.data.amount]
-  ];
-  const errs = [];
-  for (const [url, pick] of tries) {
-    try { return await tryUsd(url, pick); }
-    catch (e) { errs.push(url + ': ' + e.message); }
-  }
-  console.warn('satscruple: BTC price failed\n' + errs.join('\n'));
-  throw new Error(errs.join(' | '));
-}
-async function loadUsd() {
-  try {
-    btcUsd = await getUsd();
-    $('btc').textContent = fmtUsd(btcUsd);
-  } catch (e) { if (!btcUsd) { $('btc').textContent = 'unavailable'; $('btc').title = e.message; } }
-  calc();
-  if (trades.length) drawChart();
-}
-
-let range = '24h', logY = false, unitUsd = false, trades = [], live = [], archive = [], chartSig = '', chartAt = 0;
-const CAP = 'XSL price from recent Scruplex trades. Dollar values use today’s BTC price. Hover or drag to inspect.';
-function rebuild() {
-  const m = new Map();
-  for (const x of archive) m.set(x.id, x);
-  for (const x of live) m.set(x.id, x);
-  trades = [...m.values()].sort((u, v) => u.t - v.t || Number(u.id) - Number(v.id));
-}
-async function loadArchive() {
-  try {
-    const r = await fetch('/api/history', { cache: 'no-store' });
-    if (!r.ok) return;
-    archive = ((await r.json()).trades || [])
-      .map(x => ({ id: x.id, t: Date.parse(x.time), p: num(x.price), q: num(x.quantity) / 1e8, side: x.side }))
-      .filter(x => x.t && x.p > 0);
-    rebuild(); drawChart();
-  } catch {}
-}
-const DAY = 864e5;
-const fmtT = (t, long) => new Date(t).toLocaleString('en-US', long ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { hour: 'numeric', minute: '2-digit' });
-const fmtD = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-const satsUsd = sats => btcUsd ? ` (≈ ${fmtUsd(sats * btcUsd / 1e8)})` : '';
-const axisUsd = n => n >= 100 ? '$' + Math.round(n).toLocaleString('en-US') : fmtUsd(n);
-const readoutFor = p => `${fmt(p.p, 0)} sats${satsUsd(p.p)} · ${fmt(p.q, 2)} XSL${satsUsd(p.p * p.q)} · ${p.side} · ${fmtT(p.t, true)}`;
-function defaultReadout() {
-  const l = trades[trades.length - 1];
-  $('readout').textContent = l ? 'Latest trade · ' + readoutFor(l) : '';
-}
-
-function drawChart() {
-  const box = $('plot');
-  const now = Date.now();
-  const span = { '24h': DAY, '7d': 7 * DAY, all: Infinity }[range];
-  const real = trades.filter(x => x.t >= now - span);
-  const prior = span === Infinity ? null : trades.filter(x => x.t < now - span).pop();
-  if (!real.length && !prior) { box.innerHTML = '<p class="empty">No trades yet.</p>'; $('readout').textContent = ''; return; }
-  const t0 = span === Infinity ? real[0].t : now - span, t1 = now;
-  const line = [];
-  if (prior) line.push({ t: t0, p: prior.p });
-  real.forEach(x => line.push(x));
-  line.push({ t: t1, p: line[line.length - 1].p });
-
-  const showUsd = unitUsd && !!btcUsd;
-  const gap = span !== Infinity && !prior && real[0].t - t0 > (t1 - t0) * 0.05;
-  $('cap').textContent = gap ? `No earlier data is available: trades begin ${fmtT(real[0].t, true)}.` : CAP;
-  const W = Math.max(box.clientWidth, 260), H = 190, L = showUsd ? 54 : 44, R = 8, T = 8, B = 22;
-  const ys = line.map(x => x.p), lo = Math.min(...ys), hi = Math.max(...ys);
-  const f = v => logY ? Math.log(v) : v;
-  let a = f(lo), b = f(hi);
-  const pad = (b - a) * 0.08 || (logY ? 0.1 : Math.max(lo * 0.05, 1));
-  a -= pad; b += pad;
-  if (!logY) a = Math.max(a, 0);
-  const x = t => L + (t - t0) / (t1 - t0) * (W - L - R);
-  const y = v => T + (1 - (f(v) - a) / (b - a)) * (H - T - B);
-
-  let d = `M${x(line[0].t)} ${y(line[0].p)}`;
-  for (let i = 1; i < line.length; i++) d += ` L${x(line[i].t)} ${y(line[i - 1].p)} L${x(line[i].t)} ${y(line[i].p)}`;
-  const area = d + ` L${x(t1)} ${H - B} L${x(line[0].t)} ${H - B} Z`;
-
-  let grid = '';
-  for (let i = 0; i < 4; i++) {
-    const v = logY ? Math.exp(a + (b - a) * i / 3) : a + (b - a) * i / 3, yy = y(v);
-    grid += `<line class="grid" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/><text class="ax" x="${L - 6}" y="${yy + 3}" text-anchor="end">${showUsd ? axisUsd(v * btcUsd / 1e8) : fmt(Math.round(v), 0)}</text>`;
-  }
-  const label = (t1 - t0) <= DAY * 1.5 ? fmtT : fmtD;
-  [[t0, 'start'], [(t0 + t1) / 2, 'middle'], [t1, 'end']].forEach(([t, anc]) => {
-    grid += `<text class="ax" x="${x(t)}" y="${H - 6}" text-anchor="${anc}">${label(t)}</text>`;
-  });
-  const dots = real.map(p => `<circle class="dot" cx="${x(p.t)}" cy="${y(p.p)}" r="2.5"/>`).join('');
-
-  box.innerHTML = `<svg id="cv" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="XSL price over the selected range, between ${fmt(lo, 0)} and ${fmt(hi, 0)} sats">${grid}<path class="ar" d="${area}"/><path class="ln" d="${d}"/>${dots}<line id="vl" class="vl" y1="${T}" y2="${H - B}" visibility="hidden"/><circle id="vd" class="vd" r="4" visibility="hidden"/></svg>`;
-
-  const svg = $('cv'), vl = $('vl'), vd = $('vd');
-  const show = e => {
-    if (!real.length) return;
-    const px = e.clientX - svg.getBoundingClientRect().left;
-    let best = real[0], bd = Infinity;
-    for (const p of real) { const dd = Math.abs(x(p.t) - px); if (dd < bd) { bd = dd; best = p; } }
-    vl.setAttribute('x1', x(best.t)); vl.setAttribute('x2', x(best.t));
-    vd.setAttribute('cx', x(best.t)); vd.setAttribute('cy', y(best.p));
-    vl.removeAttribute('visibility'); vd.removeAttribute('visibility');
-    $('readout').textContent = readoutFor(best);
-  };
-  const hide = () => { vl.setAttribute('visibility', 'hidden'); vd.setAttribute('visibility', 'hidden'); defaultReadout(); };
-  svg.addEventListener('pointermove', show);
-  svg.addEventListener('pointerdown', show);
-  svg.addEventListener('pointerleave', hide);
-  defaultReadout();
-}
-
-$('ranges').onclick = e => {
-  const btn = e.target.closest('button'); if (!btn) return;
-  if (btn.id === 'logBtn') { logY = !logY; btn.setAttribute('aria-pressed', logY); }
-  else if (btn.id === 'usdBtn') { unitUsd = !unitUsd; btn.setAttribute('aria-pressed', unitUsd); }
-  else { range = btn.dataset.r; document.querySelectorAll('#ranges button[data-r]').forEach(x => x.setAttribute('aria-pressed', x === btn)); }
-  drawChart();
-};
-window.addEventListener('resize', drawChart);
-
-load(); loadUsd(); loadArchive();
-setInterval(() => { if (!document.hidden) load(); }, 5000);
-setInterval(() => { if (!document.hidden) loadUsd(); }, 60000);
-setInterval(() => { if (!document.hidden) loadArchive(); }, 120000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
-</script>
-<!-- Default Statcounter code for satscruple.vercel.app
+    load(); loadUsd(); loadArchive();
+    setInterval(() => { if (!document.hidden) load(); }, 5000);
+    setInterval(() => { if (!document.hidden) loadUsd(); }, 60000);
+    setInterval(() => { if (!document.hidden) loadArchive(); }, 120000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  </script>
+  <!-- Default Statcounter code for satscruple.vercel.app
 https://satscruple.vercel.app -->
-<script type="text/javascript">
-var sc_project=13381239; 
-var sc_invisible=1; 
-var sc_security="7276044d"; 
-</script>
-<script type="text/javascript"
-src="https://www.statcounter.com/counter/counter.js"
-async></script>
-<noscript><div class="statcounter"><a title="Web Analytics"
-href="https://statcounter.com/" target="_blank"><img
-class="statcounter"
-src="https://c.statcounter.com/13381239/0/7276044d/1/"
-alt="Web Analytics"
-referrerPolicy="no-referrer-when-downgrade"></a></div></noscript>
-<!-- End of Statcounter Code -->
+  <script type="text/javascript">
+    var sc_project = 13381239;
+    var sc_invisible = 1;
+    var sc_security = "7276044d"; 
+  </script>
+  <script type="text/javascript" src="https://www.statcounter.com/counter/counter.js" async></script>
+  <noscript>
+    <div class="statcounter"><a title="Web Analytics" href="https://statcounter.com/" target="_blank"><img
+          class="statcounter" src="https://c.statcounter.com/13381239/0/7276044d/1/" alt="Web Analytics"
+          referrerPolicy="no-referrer-when-downgrade"></a></div>
+  </noscript>
+  <!-- End of Statcounter Code -->
 </body>
+
 </html>
