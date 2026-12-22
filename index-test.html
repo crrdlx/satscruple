@@ -665,12 +665,38 @@
 
     // Scruple Talk P2P order book (members-only Nostr relay)
     const P2P_RELAY = 'wss://talk.scruple.money', P2P_FLAG = 'satscruple-p2p', AMBER_STATE = 'satscruple-amber';
-    const P2P = { ws: null, status: 'idle', err: '', fatal: false, orders: new Map(), receipts: new Map(), wanted: false, retries: 0, timer: 0, signer: 'nip07', pendingAuth: null };
+    const P2P = {
+      ws: null, status: 'idle', err: '', fatal: false,
+      orders: new Map(), receipts: new Map(), wanted: false, retries: 0, timer: 0,
+      signer: 'nip07', amberChallenge: '', amberWatchTimer: 0, amberReturnHandler: null
+    };
     const tagOf = (e, n) => { const t = e.tags.find(x => x[0] === n); return t && t[1] != null ? String(t[1]) : ''; };
 
+    function clearAmberWatcher() {
+      clearTimeout(P2P.amberWatchTimer);
+      P2P.amberWatchTimer = 0;
+      if (P2P.amberReturnHandler) {
+        document.removeEventListener('visibilitychange', P2P.amberReturnHandler);
+        window.removeEventListener('focus', P2P.amberReturnHandler);
+        P2P.amberReturnHandler = null;
+      }
+    }
+
     function clearAmberState() {
-      P2P.pendingAuth = null;
+      clearAmberWatcher();
+      P2P.amberChallenge = '';
       try { sessionStorage.removeItem(AMBER_STATE); } catch (e) {}
+    }
+
+    function parseSignedAuthEvent(raw) {
+      if (!raw) return null;
+      for (const candidate of [raw, decodeURIComponent(raw)]) {
+        try {
+          const ev = JSON.parse(candidate);
+          if (ev && ev.kind === 22242 && ev.sig && ev.pubkey && Array.isArray(ev.tags)) return ev;
+        } catch (_) {}
+      }
+      return null;
     }
 
     function readAmberCallback() {
@@ -690,35 +716,70 @@
       history.replaceState(null, '', url.pathname + url.search + (nextHash ? '#' + nextHash : ''));
 
       if (err) return { error: err };
-      if (raw) {
-        try {
-          const parsed = JSON.parse(decodeURIComponent(raw));
-          if (parsed && parsed.kind === 22242 && parsed.sig) return { event: parsed };
-        } catch (e) {
-          try {
-            const parsed = JSON.parse(raw);
-            if (parsed && parsed.kind === 22242 && parsed.sig) return { event: parsed };
-          } catch (_) {}
-        }
-      }
+      const ev = parseSignedAuthEvent(raw);
+      if (ev) return { event: ev };
       return pubkey ? { pubkey } : null;
     }
 
-    function launchAmberAuth(challenge) {
+    async function readClipboardAuthEvent() {
+      if (!navigator.clipboard?.readText) return null;
+      try {
+        const txt = (await navigator.clipboard.readText()).trim();
+        if (!txt.startsWith('{')) return null;
+        return parseSignedAuthEvent(txt);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function launchAmberAuth(challenge) {
+      if (P2P.amberChallenge === challenge && P2P.status === 'authing') return;
+      P2P.amberChallenge = challenge;
       const state = { challenge, source, mode, ts: Date.now() };
       try { sessionStorage.setItem(AMBER_STATE, JSON.stringify(state)); } catch (e) {}
-      const callbackUrl = location.origin + location.pathname;
+
+      let beforeClip = '';
+      try { beforeClip = (await navigator.clipboard?.readText?.()) || ''; } catch (_) {}
+
       const tmpl = {
         kind: 22242,
         created_at: Math.floor(Date.now() / 1000),
         tags: [['relay', P2P_RELAY], ['challenge', challenge]],
         content: ''
       };
+      // Omit callbackUrl so Amber on Android can copy the signed event to clipboard without hanging on a web redirect
       const intent = 'nostrsigner:' + encodeURIComponent(JSON.stringify(tmpl)) +
-        '?compressionType=none&returnType=event&type=sign_event&callbackUrl=' +
-        encodeURIComponent(callbackUrl);
+        '?compressionType=none&returnType=event&type=sign_event';
+
       P2P.status = 'authing';
       renderP2pCard();
+
+      clearAmberWatcher();
+      const checkReturn = async () => {
+        if (document.hidden || P2P.status !== 'authing') return;
+        let cur = '';
+        try { cur = (await navigator.clipboard?.readText?.()) || ''; } catch (_) {}
+        const ev = await readClipboardAuthEvent();
+        if (ev && (cur !== beforeClip || ev.tags?.some(t => t[0] === 'challenge' && t[1] === challenge))) {
+          if (ev.tags?.some(t => t[0] === 'challenge' && t[1] === challenge)) {
+            clearAmberWatcher();
+            clearAmberState();
+            const ws = P2P.ws; P2P.ws = null;
+            if (ws) try { ws.close(); } catch (_) {}
+            p2pConnect('amber', ev);
+          }
+        }
+      };
+      P2P.amberReturnHandler = checkReturn;
+      document.addEventListener('visibilitychange', checkReturn);
+      window.addEventListener('focus', checkReturn);
+      P2P.amberWatchTimer = setTimeout(() => {
+        if (P2P.status === 'authing' && P2P.signer === 'amber') {
+          clearAmberWatcher();
+          p2pFail('timed out waiting for Amber (copy the signed JSON event to clipboard if prompted, then tap Retry)', true);
+        }
+      }, 90000);
+
       location.href = intent;
     }
 
@@ -826,7 +887,7 @@
         amber.hidden = true;
         msg.className = 'p2p-msg';
         msg.textContent = P2P.status === 'authing'
-          ? (P2P.signer === 'amber' ? 'Opening Amber to sign login…' : 'Waiting for your extension to sign in…')
+          ? (P2P.signer === 'amber' ? 'Waiting for Amber… return here after signing/copying.' : 'Waiting for your extension to sign in…')
           : 'Connecting to talk.scruple.money…';
         stats.hidden = true;
       } else {
@@ -880,7 +941,7 @@
       let ws;
       try { ws = new WebSocket(P2P_RELAY); } catch (e) { return p2pFail('could not open the connection: ' + e.message); }
       P2P.ws = ws;
-      let opened = false, ready = false, challenge = '', sentAuth = false;
+      let opened = false, ready = false, challenge = '', sentAuth = false, pendingAuth = preSignedAuth;
       const guard = setTimeout(() => { if (!ready) { p2pFail('timed out waiting for the relay'); try { ws.close(); } catch (e) {} } }, 20000);
       const req = () => ws.send(JSON.stringify(['REQ', 'ss', { kinds: [38383], limit: 300 }, { kinds: [38384], limit: 1000 }]));
       ws.onopen = () => { opened = true; req(); };
@@ -891,14 +952,13 @@
           if (d[1] === challenge && sentAuth) return;
           challenge = d[1];
           if (P2P.signer === 'amber') {
-            if (preSignedAuth && (!preSignedAuth.tags?.some(t => t[0] === 'challenge' && t[1] === d[1]) || sentAuth)) {
-              // Challenge changed or already used; fall back to fresh Amber sign
-            } else if (preSignedAuth) {
+            if (pendingAuth && !sentAuth && pendingAuth.tags?.some(t => t[0] === 'challenge' && t[1] === d[1])) {
               sentAuth = true;
               clearAmberState();
-              ws.send(JSON.stringify(['AUTH', preSignedAuth]));
+              ws.send(JSON.stringify(['AUTH', pendingAuth]));
               return;
             }
+            pendingAuth = null;
             launchAmberAuth(d[1]);
             return;
           }
@@ -915,7 +975,7 @@
           if (d[2]) req(); else { p2pFail('the relay refused the login' + (d[3] ? ': ' + d[3] : ''), true); ws.close(); }
         } else if (d[0] === 'EVENT') p2pEvent(d[2]);
         else if (d[0] === 'EOSE') {
-          ready = true; clearTimeout(guard); P2P.status = 'live'; P2P.retries = 0; P2P.err = '';
+          ready = true; clearTimeout(guard); clearAmberWatcher(); P2P.status = 'live'; P2P.retries = 0; P2P.err = '';
           if (!srcTouched && (p2pTrades().length || P2P.orders.size)) { source = 1; syncSourceUI(); }
           scheduleP2p();
         } else if (d[0] === 'CLOSED' && !/auth-required/.test(d[2] || '')) {
@@ -930,6 +990,7 @@
         clearTimeout(guard);
         if (P2P.ws !== ws) return;
         P2P.ws = null;
+        if (P2P.status === 'authing' && P2P.signer === 'amber') return;
         if (P2P.status !== 'error') p2pFail(opened ? 'connection closed' : 'could not connect to the relay (it may not accept connections from this site)');
         if (P2P.wanted && !P2P.fatal && P2P.signer === 'nip07') {
           P2P.timer = setTimeout(() => p2pConnect('nip07'), Math.min(60000, 5000 * 2 ** P2P.retries++));
@@ -954,6 +1015,7 @@
     };
     $('amberBtn').onclick = () => {
       clearTimeout(P2P.timer);
+      clearAmberState();
       p2pConnect('amber');
     };
     $('sources').onclick = e => {
