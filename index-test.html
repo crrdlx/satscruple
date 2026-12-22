@@ -265,7 +265,8 @@
     .p2p-paste {
       display: flex;
       gap: .4rem;
-      margin-top: .55rem
+      margin-top: .55rem;
+      flex-wrap: wrap
     }
 
     .p2p-paste[hidden] {
@@ -273,7 +274,7 @@
     }
 
     .p2p-paste input {
-      flex: 1;
+      flex: 1 1 10rem;
       min-width: 0;
       border: 1px solid var(--line);
       border-radius: 8px;
@@ -623,7 +624,8 @@
       <p class="p2p-msg" id="p2pMsg">Members-only relay. Connect with a NIP-07 extension (nos2x, Alby) or Amber (NIP-55 on Android) to load live P2P orders and verified trade prices.</p>
       <div class="p2p-paste" id="p2pPasteRow" hidden>
         <input id="amberPasteInput" type="text" placeholder="Paste signed kind 22242 JSON from Amber" autocomplete="off" spellcheck="false">
-        <button class="p2p-btn ghost" id="amberPasteBtn">Submit</button>
+        <button class="p2p-btn ghost" id="amberClipBtn" type="button">Clipboard</button>
+        <button class="p2p-btn ghost" id="amberPasteBtn" type="button">Submit</button>
       </div>
       <div class="p2p-stats" id="p2pStats" hidden></div>
     </section>
@@ -901,34 +903,31 @@
 
     function renderP2pCard() {
       const btn = $('p2pBtn'), amber = $('amberBtn'), msg = $('p2pMsg'), stats = $('p2pStats'), pasteRow = $('p2pPasteRow');
+      pasteRow.hidden = !(P2P.status === 'authing' && P2P.signer === 'amber');
       if (P2P.status === 'idle') {
         btn.textContent = 'Connect Nostr'; btn.className = 'p2p-btn';
         amber.hidden = false;
-        pasteRow.hidden = true;
         msg.className = 'p2p-msg';
         msg.textContent = 'Members-only relay. Connect with a NIP-07 extension (nos2x, Alby) or Amber (NIP-55 on Android) to load live P2P orders and verified trade prices.';
         stats.hidden = true;
       } else if (P2P.status === 'error') {
         btn.textContent = 'Retry'; btn.className = 'p2p-btn';
         amber.hidden = false;
-        pasteRow.hidden = P2P.signer !== 'amber';
         msg.className = 'p2p-msg bad';
         msg.textContent = 'Not connected: ' + P2P.err;
         stats.hidden = true;
       } else if (P2P.status === 'connecting' || P2P.status === 'authing') {
         btn.textContent = 'Disconnect'; btn.className = 'p2p-btn ghost';
         amber.hidden = true;
-        pasteRow.hidden = P2P.signer !== 'amber';
         msg.className = 'p2p-msg';
         msg.textContent = P2P.status === 'authing'
-          ? (P2P.signer === 'amber' ? 'Waiting for Amber… return here or paste the signed JSON event below.' : 'Waiting for your extension to sign in…')
+          ? 'Waiting for Amber… approve in Amber, then tap Clipboard or paste the signed JSON below.'
           : 'Connecting to talk.scruple.money…';
         stats.hidden = true;
       } else {
         const book = p2pBook();
         btn.textContent = 'Disconnect'; btn.className = 'p2p-btn ghost';
         amber.hidden = true;
-        pasteRow.hidden = true;
         msg.className = 'p2p-msg';
         msg.textContent = `Connected to talk.scruple.money via ${P2P.signer === 'amber' ? 'Amber' : 'NIP-07'} (read-only).`;
         stats.hidden = false;
@@ -987,7 +986,14 @@
           if (d[1] === challenge && sentAuth) return;
           challenge = d[1];
           if (P2P.signer === 'amber') {
-            if (pendingAuth && !sentAuth && pendingAuth.tags?.some(t => t[0] === 'challenge' && t[1] === d[1])) {
+            if (pendingAuth && !sentAuth) {
+              const evChallenge = pendingAuth.tags?.find(t => t[0] === 'challenge')?.[1];
+              if (evChallenge && evChallenge !== d[1]) {
+                pendingAuth = null;
+                p2pFail('Amber’s auth challenge expired while signing. Tap Retry or Amber to sign a fresh one.', true);
+                ws.close();
+                return;
+              }
               sentAuth = true;
               clearAmberState();
               ws.send(JSON.stringify(['AUTH', pendingAuth]));
@@ -1053,6 +1059,12 @@
       clearTimeout(P2P.timer);
       clearAmberState();
       p2pConnect('amber');
+    };
+    $('amberClipBtn').onclick = async () => {
+      const ev = await readClipboardAuthEvent();
+      if (!ev) return p2pFail('No signed kind 22242 JSON found in clipboard.', true);
+      $('amberPasteInput').value = JSON.stringify(ev);
+      reconnectWithAmberEvent(ev);
     };
     $('amberPasteBtn').onclick = () => {
       const ev = parseSignedAuthEvent($('amberPasteInput').value.trim());
