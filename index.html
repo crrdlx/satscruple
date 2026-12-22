@@ -61,7 +61,7 @@
 
     .status {
       color: var(--muted);
-      margin: 0 0 1.5rem;
+      margin: 0 0 1.2rem;
       font-size: .85rem;
       display: flex;
       align-items: center;
@@ -72,7 +72,8 @@
       width: .55rem;
       height: .55rem;
       border-radius: 50%;
-      background: var(--muted)
+      background: var(--muted);
+      flex: none
     }
 
     .live .dot {
@@ -137,6 +138,18 @@
       margin-top: 1.25rem
     }
 
+    .rate-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+      margin-bottom: .35rem
+    }
+
+    .rate-head label {
+      margin: 0
+    }
+
     .rate input {
       width: 100%;
       border: 1px solid var(--line);
@@ -191,6 +204,69 @@
     }
 
     .facts b {
+      color: var(--ink);
+      font-weight: 600
+    }
+
+    .p2p-card {
+      margin-top: 1.25rem;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: .85rem 1rem
+    }
+
+    .p2p-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem
+    }
+
+    .p2p-head h2 {
+      font-size: .9rem;
+      margin: 0
+    }
+
+    .p2p-btn {
+      border: 1px solid var(--line);
+      background: var(--xsl);
+      border-color: var(--xsl);
+      color: #fff;
+      border-radius: 8px;
+      padding: .3rem .65rem;
+      font: 600 .75rem Sora, system-ui, sans-serif;
+      cursor: pointer;
+      flex: none
+    }
+
+    .p2p-btn.ghost {
+      background: none;
+      color: var(--ink);
+      border-color: var(--line)
+    }
+
+    .p2p-msg {
+      margin: .45rem 0 0;
+      font-size: .78rem;
+      color: var(--muted);
+      line-height: 1.45
+    }
+
+    .p2p-msg.bad {
+      color: var(--bad)
+    }
+
+    .p2p-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .35rem .9rem;
+      margin-top: .5rem;
+      font-size: .78rem;
+      color: var(--muted)
+    }
+
+    .p2p-stats b {
       color: var(--ink);
       font-weight: 600
     }
@@ -488,7 +564,14 @@
       <div class="usd">≈ <b id="usd">–</b> USD</div>
     </div>
     <div class="rate">
-      <label for="rate">Rate (sats per 1 XSL)</label>
+      <div class="rate-head">
+        <label for="rate">Rate (sats per 1 XSL)</label>
+        <div class="seg" id="sources" aria-label="Price source">
+          <button data-s="0" aria-pressed="true">Scruplex</button>
+          <button data-s="1" aria-pressed="false">P2P</button>
+          <button data-s="2" aria-pressed="false">Both</button>
+        </div>
+      </div>
       <input id="rate" inputmode="decimal">
       <div class="presets" id="presets">
         <button data-k="last" aria-pressed="true">Last<b id="p-last">–</b></button>
@@ -501,11 +584,19 @@
       <div>1 XSL = <b id="f1">–</b></div>
       <div>1 sat = <b id="f2">–</b></div>
       <div>1 BTC ≈ <b id="btc">–</b> (USD figures are approximate, for comparison only)</div>
-      <div>24h range <b id="range">–</b> · volume <b id="vol">–</b></div>
+      <div id="mktStats">24h range <b id="range">–</b> · volume <b id="vol">–</b></div>
     </div>
+    <section class="p2p-card" aria-label="Scruple Talk P2P exchange">
+      <div class="p2p-head">
+        <h2>P2P Exchange · talk.scruple.money</h2>
+        <button class="p2p-btn" id="p2pBtn">Connect Nostr</button>
+      </div>
+      <p class="p2p-msg" id="p2pMsg">Members-only relay. Connect with a NIP-07 extension (nos2x, Alby) to load live P2P orders and verified trade prices.</p>
+      <div class="p2p-stats" id="p2pStats" hidden></div>
+    </section>
     <section class="chart" aria-label="XSL price history">
       <div class="chart-head">
-        <h2>Price history</h2>
+        <h2 id="chartTitle">Price history</h2>
         <div class="seg" id="ranges">
           <button data-r="24h" aria-pressed="true">24H</button>
           <button data-r="7d" aria-pressed="false">7D</button>
@@ -526,11 +617,15 @@
       either side, or pick which price to convert at: the last trade, the best bid, the best ask, or the midpoint
       between them. You can also enter your own rate.</p>
     <h3>Where the prices come from</h3>
-    <p>XSL prices are pulled from the public order book of the Scruplex exchange at <a href="https://scruple.xyz"
-        target="_blank" rel="noopener">scruple.xyz</a> and refreshed about every 5 seconds. Approximate US dollar values
-      use the Bitcoin spot price from mempool.space (with Coinbase and CoinGecko as backups), refreshed every minute,
-      and are shown for comparison only. The price chart is built from recent trades reported by Scruplex. satscruple is
-      an independent tool and is not affiliated with or endorsed by Scruplex.</p>
+    <p>By default, XSL prices are pulled from the public order book of the Scruplex exchange at <a href="https://scruple.xyz"
+        target="_blank" rel="noopener">scruple.xyz</a> and refreshed about every 5 seconds. You can also connect to the
+      members-only Scruple Talk P2P relay (<a href="https://talk.scruple.money" target="_blank" rel="noopener">talk.scruple.money</a>)
+      with a NIP-07 Nostr extension (such as nos2x or Alby) to load live P2P orders and completed-trade receipts
+      directly in your browser. Your keys never leave the extension.</p>
+    <p>Use the <b>Scruplex / P2P / Both</b> switcher above the presets to choose which source drives the converter and
+      price chart. Approximate US dollar values use the Bitcoin spot price from mempool.space (with Coinbase and
+      CoinGecko as backups), refreshed every minute, and are shown for comparison only. satscruple is an independent
+      tool and is not affiliated with or endorsed by Scruplex.</p>
     <h3>Got questions?</h3>
     <p>
       Official forum: <a href="https://talk.scruple.money" target="_blank" rel="noopener">talk.scruple.money</a> (5000
@@ -543,7 +638,7 @@
       <p>Use at your own risk. Figures are for information only and are not financial advice or an offer to trade.</p>
       <p>No guarantees are made about the accuracy, completeness or availability of the data. Prices and dollar
         estimates can be delayed, wrong or missing, and in a thin market they can move sharply between updates.</p>
-      <p>Always check the live order book on Scruplex before placing any trade. The author accepts no liability for
+      <p>Always check the live order book before placing any trade. The author accepts no liability for
         losses arising from use of this tool.</p>
     </div>
     <button class="close" id="closeBtn">Close</button>
@@ -552,8 +647,222 @@
     const $ = id => document.getElementById(id);
     const num = s => parseFloat(String(s).replace(/,/g, ''));
     const fmt = (n, d = 8) => isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: d }) : '–';
-    let mode = 'last', last = 'xsl', prices = {}, btcUsd = null;
     const fmtUsd = n => !isFinite(n) ? '–' : '$' + n.toLocaleString('en-US', n >= 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumSignificantDigits: 3 });
+    const ago = s => s < 90 ? Math.max(0, Math.round(s)) + 's' : s < 5400 ? Math.round(s / 60) + 'm'
+      : s < 172800 ? Math.round(s / 3600) + 'h' : Math.round(s / 86400) + 'd';
+
+    let mode = 'last', last = 'xsl', scruplexPrices = {}, prices = {}, btcUsd = null;
+    let source = 0, srcTouched = false; // 0 Scruplex, 1 P2P, 2 Both
+    let scruplexStats = null, scruplexPaused = false, scruplexLastTime = '–', scruplexErr = '';
+
+    // Scruple Talk P2P order book (members-only Nostr relay)
+    const P2P_RELAY = 'wss://talk.scruple.money', P2P_FLAG = 'satscruple-p2p';
+    const P2P = { ws: null, status: 'idle', err: '', fatal: false, orders: new Map(), receipts: new Map(), wanted: false, retries: 0, timer: 0 };
+    const tagOf = (e, n) => { const t = e.tags.find(x => x[0] === n); return t && t[1] != null ? String(t[1]) : ''; };
+
+    function p2pTrades() {
+      const by = new Map();
+      for (const e of P2P.receipts.values()) {
+        if (tagOf(e, 'outcome') !== 'completed') continue;
+        const rate = +tagOf(e, 'rate');
+        if (!(rate > 0)) continue;
+        const k = tagOf(e, 'order') || e.id, t = e.created_at * 1000, old = by.get(k);
+        if (!old || t < old.t) by.set(k, { id: 'p2p:' + k, t, p: rate, q: +tagOf(e, 'grains') / 1e8 || 0, side: 'p2p' });
+      }
+      return [...by.values()].sort((x, y) => x.t - y.t);
+    }
+
+    function p2pBook() {
+      const all = [...P2P.orders.values()].map(e => ({
+        side: tagOf(e, 'side'), status: tagOf(e, 'status'), p: +tagOf(e, 'sats_per_xsl'), t: e.created_at
+      }));
+      const open = all.filter(o => o.status === 'open' && o.p > 0 && (o.side === 'buy' || o.side === 'sell'));
+      const bids = open.filter(o => o.side === 'buy').sort((a, b) => b.p - a.p);
+      const asks = open.filter(o => o.side === 'sell').sort((a, b) => a.p - b.p);
+      const pt = p2pTrades();
+      const bid = bids[0] ? bids[0].p : null;
+      const ask = asks[0] ? asks[0].p : null;
+      const lastP = pt.length ? pt[pt.length - 1].p : null;
+      const mid = bid != null && ask != null ? Math.round((bid + ask) / 2) : null;
+      return { bids, asks, pt, prices: { last: lastP, bid, ask, mid } };
+    }
+
+    function syncSourceUI() {
+      document.querySelectorAll('#sources button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.s) === source));
+      const tag = ['', ' · P2P', ' · Both'][source];
+      $('chartTitle').textContent = 'Price history' + tag;
+    }
+
+    function applyActivePrices() {
+      const book = p2pBook();
+      if (source === 1) {
+        prices = book.prices;
+      } else if (source === 2) {
+        const merged = [...trades, ...book.pt].sort((a, b) => a.t - b.t);
+        const bid = book.prices.bid != null ? book.prices.bid : scruplexPrices.bid ?? null;
+        const ask = book.prices.ask != null ? book.prices.ask : scruplexPrices.ask ?? null;
+        prices = {
+          last: merged.length ? merged[merged.length - 1].p : (scruplexPrices.last ?? null),
+          bid, ask,
+          mid: bid != null && ask != null ? Math.round((bid + ask) / 2) : null
+        };
+      } else {
+        prices = scruplexPrices;
+      }
+      for (const k of ['last', 'bid', 'ask', 'mid']) {
+        $('p-' + k).textContent = prices[k] != null ? fmt(prices[k], 0) : '–';
+      }
+      if (mode !== 'custom' && prices[mode] != null) $('rate').value = prices[mode];
+      calc();
+      updateStatusLine();
+      renderP2pCard();
+      drawChart();
+    }
+
+    function updateStatusLine() {
+      const book = p2pBook();
+      if (source === 1) {
+        if (P2P.status === 'live') {
+          const lt = book.pt.length ? ago(Date.now() / 1000 - book.pt[book.pt.length - 1].t / 1000) + ' ago' : 'none yet';
+          status('live', `P2P live · ${book.bids.length} buy · ${book.asks.length} sell · last trade ${lt}`);
+        } else if (P2P.status === 'connecting' || P2P.status === 'authing') {
+          status('', P2P.status === 'authing' ? 'Waiting for Nostr extension…' : 'Connecting to Scruple Talk…');
+        } else {
+          status('err', 'P2P not connected · click Connect Nostr below');
+        }
+        return;
+      }
+      if (scruplexErr && !Object.keys(scruplexPrices).length) {
+        status('err', `Can’t reach Scruplex (${scruplexErr}). Showing the last known rate.`);
+      } else if (scruplexPaused) {
+        status('err', source === 2 && P2P.status === 'live'
+          ? 'Scruplex paused · P2P live'
+          : 'Trading is paused on Scruplex');
+      } else {
+        status('live', source === 2 && P2P.status === 'live'
+          ? `Live · Scruplex + P2P`
+          : `Live · last trade at ${scruplexLastTime}`);
+      }
+    }
+
+    function renderP2pCard() {
+      const btn = $('p2pBtn'), msg = $('p2pMsg'), stats = $('p2pStats');
+      if (P2P.status === 'idle') {
+        btn.textContent = 'Connect Nostr'; btn.className = 'p2p-btn';
+        msg.className = 'p2p-msg';
+        msg.textContent = 'Members-only relay. Connect with a NIP-07 extension (nos2x, Alby) to load live P2P orders and verified trade prices.';
+        stats.hidden = true;
+      } else if (P2P.status === 'error') {
+        btn.textContent = 'Retry'; btn.className = 'p2p-btn';
+        msg.className = 'p2p-msg bad';
+        msg.textContent = 'Not connected: ' + P2P.err;
+        stats.hidden = true;
+      } else if (P2P.status === 'connecting' || P2P.status === 'authing') {
+        btn.textContent = 'Disconnect'; btn.className = 'p2p-btn ghost';
+        msg.className = 'p2p-msg';
+        msg.textContent = P2P.status === 'authing' ? 'Waiting for your extension to sign in…' : 'Connecting to talk.scruple.money…';
+        stats.hidden = true;
+      } else {
+        const book = p2pBook();
+        btn.textContent = 'Disconnect'; btn.className = 'p2p-btn ghost';
+        msg.className = 'p2p-msg';
+        msg.textContent = 'Connected to talk.scruple.money (read-only).';
+        stats.hidden = false;
+        const lt = book.pt.length ? `${fmt(book.pt[book.pt.length - 1].p, 0)} sats (${ago(Date.now() / 1000 - book.pt[book.pt.length - 1].t / 1000)} ago)` : '–';
+        stats.innerHTML = `<span>Open: <b>${book.bids.length} buy · ${book.asks.length} sell</b></span>` +
+          `<span>Last verified: <b>${lt}</b></span>`;
+      }
+    }
+
+    let p2pRenderTimer = 0;
+    const scheduleP2p = () => { if (!p2pRenderTimer) p2pRenderTimer = setTimeout(() => { p2pRenderTimer = 0; applyActivePrices(); }, 120); };
+
+    function p2pFail(msg, fatal) {
+      P2P.status = 'error'; P2P.err = msg; P2P.fatal = !!fatal;
+      if (fatal) { P2P.wanted = false; try { localStorage.removeItem(P2P_FLAG); } catch (e) {} }
+      scheduleP2p();
+    }
+
+    function p2pEvent(e) {
+      if (!e || typeof e.kind !== 'number' || !Array.isArray(e.tags) || typeof e.created_at !== 'number') return;
+      if (e.kind === 38383) {
+        const key = e.pubkey + ':' + tagOf(e, 'd'), old = P2P.orders.get(key);
+        if (!old || old.created_at <= e.created_at) P2P.orders.set(key, e);
+      } else if (e.kind === 38384) P2P.receipts.set(e.id, e);
+      scheduleP2p();
+    }
+
+    function p2pConnect() {
+      if (P2P.ws) return;
+      if (!window.nostr) {
+        return p2pFail('No Nostr extension found (NIP-07, such as nos2x or Alby). Install one, sign in with your Scruple Talk key, and try again.', true);
+      }
+      P2P.wanted = true; P2P.fatal = false; P2P.status = 'connecting'; P2P.err = '';
+      try { localStorage.setItem(P2P_FLAG, '1'); } catch (e) {}
+      renderP2pCard();
+      let ws;
+      try { ws = new WebSocket(P2P_RELAY); } catch (e) { return p2pFail('could not open the connection: ' + e.message); }
+      P2P.ws = ws;
+      let opened = false, ready = false, challenge = '';
+      const guard = setTimeout(() => { if (!ready) { p2pFail('timed out waiting for the relay'); try { ws.close(); } catch (e) {} } }, 20000);
+      const req = () => ws.send(JSON.stringify(['REQ', 'ss', { kinds: [38383], limit: 300 }, { kinds: [38384], limit: 1000 }]));
+      ws.onopen = () => { opened = true; req(); };
+      ws.onmessage = async m => {
+        let d; try { d = JSON.parse(m.data); } catch (e) { return; }
+        if (!Array.isArray(d)) return;
+        if (d[0] === 'AUTH') {
+          if (d[1] === challenge) return;
+          challenge = d[1]; P2P.status = 'authing'; scheduleP2p();
+          try {
+            const ev = await window.nostr.signEvent({
+              kind: 22242, created_at: Math.floor(Date.now() / 1000),
+              tags: [['relay', P2P_RELAY], ['challenge', d[1]]], content: ''
+            });
+            ws.send(JSON.stringify(['AUTH', ev]));
+          } catch (e) { p2pFail('the sign-in was cancelled in your extension', true); ws.close(); }
+        } else if (d[0] === 'OK') {
+          if (d[2]) req(); else { p2pFail('the relay refused the login' + (d[3] ? ': ' + d[3] : ''), true); ws.close(); }
+        } else if (d[0] === 'EVENT') p2pEvent(d[2]);
+        else if (d[0] === 'EOSE') {
+          ready = true; clearTimeout(guard); P2P.status = 'live'; P2P.retries = 0; P2P.err = '';
+          if (!srcTouched && (p2pTrades().length || P2P.orders.size)) { source = 1; syncSourceUI(); }
+          scheduleP2p();
+        } else if (d[0] === 'CLOSED' && !/auth-required/.test(d[2] || '')) {
+          const why = d[2] || '';
+          if (/restricted|whitelist|blocked/i.test(why)) {
+            p2pFail('this key is not a member yet. The relay says: "' + why + '". Admission is on talk.scruple.money.', true);
+            ws.close();
+          } else p2pFail('the relay closed the request: ' + (why || 'no reason given'));
+        }
+      };
+      ws.onclose = () => {
+        clearTimeout(guard);
+        if (P2P.ws !== ws) return;
+        P2P.ws = null;
+        if (P2P.status !== 'error') p2pFail(opened ? 'connection closed' : 'could not connect to the relay (it may not accept connections from this site)');
+        if (P2P.wanted && !P2P.fatal) P2P.timer = setTimeout(p2pConnect, Math.min(60000, 5000 * 2 ** P2P.retries++));
+      };
+    }
+
+    function p2pDisconnect() {
+      P2P.wanted = false; clearTimeout(P2P.timer);
+      try { localStorage.removeItem(P2P_FLAG); } catch (e) {}
+      const ws = P2P.ws; P2P.ws = null;
+      if (ws) try { ws.close(); } catch (e) {}
+      P2P.status = 'idle'; P2P.err = ''; P2P.orders.clear(); P2P.receipts.clear();
+      if (!srcTouched) { source = 0; syncSourceUI(); }
+      scheduleP2p();
+    }
+
+    $('p2pBtn').onclick = () => {
+      if (P2P.status === 'idle' || P2P.status === 'error') { clearTimeout(P2P.timer); p2pConnect(); }
+      else p2pDisconnect();
+    };
+    $('sources').onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      source = Number(b.dataset.s); srcTouched = true;
+      syncSourceUI(); applyActivePrices();
+    };
 
     function calc() {
       const r = num($('rate').value);
@@ -579,24 +888,24 @@
         const d = await r.json();
         const bid = d.bids?.[0] ? num(d.bids[0].price) : null;
         const ask = d.asks?.[0] ? num(d.asks[0].price) : null;
-        prices = {
+        scruplexPrices = {
           last: d.trades?.[0] ? num(d.trades[0].price) : null,
           bid, ask,
           mid: bid != null && ask != null ? Math.round((bid + ask) / 2) : null
         };
-        for (const k in prices) $('p-' + k).textContent = prices[k] != null ? fmt(prices[k], 0) : '–';
+        scruplexStats = d.stats;
+        scruplexPaused = !!d.paused;
+        scruplexLastTime = d.trades?.[0] ? new Date(d.trades[0].time).toLocaleTimeString() : '–';
+        scruplexErr = '';
         live = (d.trades || []).map(x => ({ id: x.id, t: Date.parse(x.time), p: num(x.price), q: num(x.quantity) / 1e8, side: x.side }))
           .filter(x => x.t && x.p > 0);
         rebuild();
-        const sig = trades.length + ':' + (trades.length ? trades[trades.length - 1].id : '');
-        if (sig !== chartSig || Date.now() - chartAt > 60000) { chartSig = sig; chartAt = Date.now(); drawChart(); }
         $('range').textContent = `${fmt(num(d.stats.low), 0)}–${fmt(num(d.stats.high), 0)} sats`;
         $('vol').textContent = `${fmt(num(d.stats.volume) / 1e8, 2)} XSL`;
-        if (mode !== 'custom') setMode(mode);
-        const t = d.trades?.[0] ? new Date(d.trades[0].time).toLocaleTimeString() : '–';
-        status(d.paused ? 'err' : 'live', d.paused ? 'Trading is paused on Scruplex' : `Live · last trade at ${t}`);
+        applyActivePrices();
       } catch (e) {
-        status('err', `Can’t reach Scruplex (${e.message}). Showing the last known rate.`);
+        scruplexErr = e.message;
+        updateStatusLine();
       }
     }
 
@@ -610,8 +919,6 @@
     $('closeBtn').onclick = () => about.close();
     about.addEventListener('click', e => { if (e.target === about) about.close(); });
 
-    // Timeout via Promise.race, not AbortController: some wallet extensions wrap fetch
-    // and fail with "AbortSignal object could not be cloned" when a signal is passed.
     const timeout = ms => new Promise((_, rej) => setTimeout(() => rej(new Error('timed out')), ms));
     async function tryUsd(url, pick) {
       const r = await Promise.race([fetch(url, { cache: 'no-store' }), timeout(6000)]);
@@ -641,16 +948,21 @@
         $('btc').textContent = fmtUsd(btcUsd);
       } catch (e) { if (!btcUsd) { $('btc').textContent = 'unavailable'; $('btc').title = e.message; } }
       calc();
-      if (trades.length) drawChart();
+      drawChart();
     }
 
-    let range = '24h', logY = false, unitUsd = false, trades = [], live = [], archive = [], chartSig = '', chartAt = 0;
-    const CAP = 'XSL price from recent Scruplex trades. Dollar values use today’s BTC price. Hover or drag to inspect.';
+    let range = '24h', logY = false, unitUsd = false, trades = [], live = [], archive = [];
+    const CAP = 'XSL price from recent trades. Dollar values use today’s BTC price. Hover or drag to inspect.';
     function rebuild() {
       const m = new Map();
       for (const x of archive) m.set(x.id, x);
       for (const x of live) m.set(x.id, x);
       trades = [...m.values()].sort((u, v) => u.t - v.t || Number(u.id) - Number(v.id));
+    }
+    function activeTrades() {
+      if (source === 1) return p2pTrades();
+      if (source === 2) return [...trades, ...p2pTrades()].sort((a, b) => a.t - b.t);
+      return trades;
     }
     async function loadArchive() {
       try {
@@ -667,19 +979,24 @@
     const fmtD = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     const satsUsd = sats => btcUsd ? ` (≈ ${fmtUsd(sats * btcUsd / 1e8)})` : '';
     const axisUsd = n => n >= 100 ? '$' + Math.round(n).toLocaleString('en-US') : fmtUsd(n);
-    const readoutFor = p => `${fmt(p.p, 0)} sats${satsUsd(p.p)} · ${fmt(p.q, 2)} XSL${satsUsd(p.p * p.q)} · ${p.side} · ${fmtT(p.t, true)}`;
-    function defaultReadout() {
-      const l = trades[trades.length - 1];
+    const readoutFor = p => `${fmt(p.p, 0)} sats${satsUsd(p.p)}${p.q ? ` · ${fmt(p.q, 2)} XSL${satsUsd(p.p * p.q)}` : ''} · ${p.side} · ${fmtT(p.t, true)}`;
+    function defaultReadout(list) {
+      const l = list[list.length - 1];
       $('readout').textContent = l ? 'Latest trade · ' + readoutFor(l) : '';
     }
 
     function drawChart() {
       const box = $('plot');
+      const list = activeTrades();
       const now = Date.now();
       const span = { '24h': DAY, '7d': 7 * DAY, all: Infinity }[range];
-      const real = trades.filter(x => x.t >= now - span);
-      const prior = span === Infinity ? null : trades.filter(x => x.t < now - span).pop();
-      if (!real.length && !prior) { box.innerHTML = '<p class="empty">No trades yet.</p>'; $('readout').textContent = ''; return; }
+      const real = list.filter(x => x.t >= now - span);
+      const prior = span === Infinity ? null : list.filter(x => x.t < now - span).pop();
+      if (!real.length && !prior) {
+        box.innerHTML = `<p class="empty">${source === 1 && P2P.status !== 'live' ? 'Connect Nostr above to load P2P trades.' : 'No trades yet.'}</p>`;
+        $('readout').textContent = '';
+        return;
+      }
       const t0 = span === Infinity ? real[0].t : now - span, t1 = now;
       const line = [];
       if (prior) line.push({ t: t0, p: prior.p });
@@ -727,11 +1044,11 @@
         vl.removeAttribute('visibility'); vd.removeAttribute('visibility');
         $('readout').textContent = readoutFor(best);
       };
-      const hide = () => { vl.setAttribute('visibility', 'hidden'); vd.setAttribute('visibility', 'hidden'); defaultReadout(); };
+      const hide = () => { vl.setAttribute('visibility', 'hidden'); vd.setAttribute('visibility', 'hidden'); defaultReadout(list); };
       svg.addEventListener('pointermove', show);
       svg.addEventListener('pointerdown', show);
       svg.addEventListener('pointerleave', hide);
-      defaultReadout();
+      defaultReadout(list);
     }
 
     $('ranges').onclick = e => {
@@ -744,6 +1061,7 @@
     window.addEventListener('resize', drawChart);
 
     load(); loadUsd(); loadArchive();
+    try { if (localStorage.getItem(P2P_FLAG) === '1') setTimeout(p2pConnect, 800); } catch (e) {}
     setInterval(() => { if (!document.hidden) load(); }, 5000);
     setInterval(() => { if (!document.hidden) loadUsd(); }, 60000);
     setInterval(() => { if (!document.hidden) loadArchive(); }, 120000);
@@ -754,7 +1072,7 @@ https://satscruple.vercel.app -->
   <script type="text/javascript">
     var sc_project = 13381239;
     var sc_invisible = 1;
-    var sc_security = "7276044d"; 
+    var sc_security = "7276044d";
   </script>
   <script type="text/javascript" src="https://www.statcounter.com/counter/counter.js" async></script>
   <noscript>
