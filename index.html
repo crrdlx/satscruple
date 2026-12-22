@@ -262,23 +262,23 @@
       color: var(--bad)
     }
 
-    .p2p-paste {
+    .p2p-bunker {
       display: flex;
       gap: .4rem;
       margin-top: .55rem;
       flex-wrap: wrap
     }
 
-    .p2p-paste[hidden] {
+    .p2p-bunker[hidden] {
       display: none
     }
 
-    .p2p-paste input {
-      flex: 1 1 10rem;
+    .p2p-bunker input {
+      flex: 1 1 12rem;
       min-width: 0;
       border: 1px solid var(--line);
       border-radius: 8px;
-      padding: .35rem .55rem;
+      padding: .38rem .6rem;
       font: 400 .75rem Sora, system-ui, sans-serif;
       background: var(--bg);
       color: var(--ink)
@@ -618,14 +618,13 @@
         <h2>P2P Exchange · talk.scruple.money</h2>
         <div class="p2p-actions">
           <button class="p2p-btn" id="p2pBtn">Connect Nostr</button>
-          <button class="p2p-btn ghost" id="amberBtn">Amber</button>
+          <button class="p2p-btn ghost" id="bunkerToggleBtn" type="button">Bunker</button>
         </div>
       </div>
-      <p class="p2p-msg" id="p2pMsg">Members-only relay. Connect with a NIP-07 extension (nos2x, Alby) or Amber (NIP-55 on Android) to load live P2P orders and verified trade prices.</p>
-      <div class="p2p-paste" id="p2pPasteRow" hidden>
-        <input id="amberPasteInput" type="text" placeholder="Paste signed kind 22242 JSON from Amber" autocomplete="off" spellcheck="false">
-        <button class="p2p-btn ghost" id="amberClipBtn" type="button">Clipboard</button>
-        <button class="p2p-btn ghost" id="amberPasteBtn" type="button">Submit</button>
+      <p class="p2p-msg" id="p2pMsg">Members-only relay. Connect with a NIP-07 extension (nos2x, Alby) or a NIP-46 bunker URI on mobile to load live P2P orders and verified trade prices.</p>
+      <div class="p2p-bunker" id="p2pBunkerRow" hidden>
+        <input id="bunkerInput" type="text" placeholder="bunker://<pubkey>?relay=wss://...&secret=..." autocomplete="off" spellcheck="false">
+        <button class="p2p-btn" id="bunkerConnectBtn" type="button">Connect</button>
       </div>
       <div class="p2p-stats" id="p2pStats" hidden></div>
     </section>
@@ -655,7 +654,7 @@
     <p>By default, XSL prices are pulled from the public order book of the Scruplex exchange at <a href="https://scruple.xyz"
         target="_blank" rel="noopener">scruple.xyz</a> and refreshed about every 5 seconds. You can also connect to the
       members-only Scruple Talk P2P relay (<a href="https://talk.scruple.money" target="_blank" rel="noopener">talk.scruple.money</a>)
-      with a NIP-07 Nostr extension (nos2x, Alby) or Amber via NIP-55 on Android to load live P2P orders and
+      with a NIP-07 Nostr extension (nos2x, Alby) or a NIP-46 bunker URI on mobile to load live P2P orders and
       completed-trade receipts directly in your browser. Your keys never leave your signer.</p>
     <p>Use the <b>Scruplex / P2P / Both</b> switcher above the presets to choose which source drives the converter and
       price chart. Approximate US dollar values use the Bitcoin spot price from mempool.space (with Coinbase and
@@ -678,7 +677,11 @@
     </div>
     <button class="close" id="closeBtn">Close</button>
   </dialog>
-  <script>
+  <script type="module">
+    import { generateSecretKey, getPublicKey, finalizeEvent } from 'https://esm.sh/nostr-tools@2.10.4/pure';
+    import * as nip44 from 'https://esm.sh/nostr-tools@2.10.4/nip44';
+    import { bytesToHex, hexToBytes } from 'https://esm.sh/nostr-tools@2.10.4/utils';
+
     const $ = id => document.getElementById(id);
     const num = s => parseFloat(String(s).replace(/,/g, ''));
     const fmt = (n, d = 8) => isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: d }) : '–';
@@ -691,143 +694,127 @@
     let scruplexPaused = false, scruplexLastTime = '–', scruplexErr = '';
 
     // Scruple Talk P2P order book (members-only Nostr relay)
-    const P2P_RELAY = 'wss://talk.scruple.money', P2P_FLAG = 'satscruple-p2p', AMBER_STATE = 'satscruple-amber';
+    const P2P_RELAY = 'wss://talk.scruple.money', P2P_FLAG = 'satscruple-p2p', BUNKER_KEY = 'satscruple-bunker';
     const P2P = {
       ws: null, status: 'idle', err: '', fatal: false,
       orders: new Map(), receipts: new Map(), wanted: false, retries: 0, timer: 0,
-      signer: 'nip07', amberChallenge: '', amberWatchTimer: 0, amberReturnHandler: null
+      signer: 'nip07', bunker: null, bunkerFormOpen: false
     };
     const tagOf = (e, n) => { const t = e.tags.find(x => x[0] === n); return t && t[1] != null ? String(t[1]) : ''; };
 
-    function clearAmberWatcher() {
-      clearTimeout(P2P.amberWatchTimer);
-      P2P.amberWatchTimer = 0;
-      if (P2P.amberReturnHandler) {
-        document.removeEventListener('visibilitychange', P2P.amberReturnHandler);
-        window.removeEventListener('focus', P2P.amberReturnHandler);
-        P2P.amberReturnHandler = null;
-      }
+    function parseBunkerUri(raw) {
+      const s = String(raw || '').trim();
+      if (!s.startsWith('bunker://')) throw new Error('URI must start with bunker://');
+      const u = new URL(s);
+      const remotePubkey = (u.hostname || u.pathname.replace(/^\/+/, '')).trim().toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(remotePubkey)) throw new Error('Invalid bunker pubkey');
+      const relays = u.searchParams.getAll('relay').map(x => x.trim()).filter(Boolean);
+      if (!relays.length) throw new Error('Bunker URI needs at least one relay= parameter');
+      const secret = u.searchParams.get('secret') || '';
+      return { remotePubkey, relays, secret };
     }
 
-    function clearAmberState() {
-      clearAmberWatcher();
-      P2P.amberChallenge = '';
-      try { sessionStorage.removeItem(AMBER_STATE); } catch (e) {}
-    }
-
-    function parseSignedAuthEvent(raw) {
-      if (!raw) return null;
-      for (const candidate of [raw, decodeURIComponent(raw)]) {
-        try {
-          const ev = JSON.parse(candidate);
-          if (ev && ev.kind === 22242 && ev.sig && ev.pubkey && Array.isArray(ev.tags)) return ev;
-        } catch (_) {}
-      }
-      return null;
-    }
-
-    function readAmberCallback() {
-      const url = new URL(location.href);
-      const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
-      let raw = url.searchParams.get('event') || url.searchParams.get('result') ||
-        hashParams.get('event') || hashParams.get('result');
-      const err = url.searchParams.get('error') || hashParams.get('error');
-      const pubkey = url.searchParams.get('pubkey') || hashParams.get('pubkey');
-
-      let pathCleaned = false;
-      if (!raw) {
-        const braceIdx = url.pathname.search(/\/(%7B|\{)/i);
-        if (braceIdx !== -1) {
-          raw = url.pathname.slice(braceIdx + 1);
-          url.pathname = url.pathname.slice(0, braceIdx) || '/';
-          pathCleaned = true;
-        }
-      }
-
-      if (!raw && !err && !pubkey) return null;
-
-      for (const k of ['event', 'result', 'error', 'pubkey']) {
-        url.searchParams.delete(k);
-        hashParams.delete(k);
-      }
-      const nextHash = hashParams.toString();
-      const cleanUrl = url.pathname + url.search + (nextHash ? '#' + nextHash : '');
-      if (pathCleaned || raw || err || pubkey) {
-        history.replaceState(null, '', cleanUrl);
-      }
-
-      if (err) return { error: err };
-      const ev = parseSignedAuthEvent(raw);
-      if (ev) return { event: ev };
-      return pubkey ? { pubkey } : null;
-    }
-
-    async function readClipboardAuthEvent() {
-      if (!navigator.clipboard?.readText) return null;
+    function getOrCreateClientKey() {
       try {
-        const txt = (await navigator.clipboard.readText()).trim();
-        if (!txt.startsWith('{')) return null;
-        return parseSignedAuthEvent(txt);
-      } catch (_) {
-        return null;
-      }
+        const saved = sessionStorage.getItem(BUNKER_KEY + ':sk');
+        if (saved && /^[0-9a-f]{64}$/.test(saved)) return hexToBytes(saved);
+      } catch (_) {}
+      const sk = generateSecretKey();
+      try { sessionStorage.setItem(BUNKER_KEY + ':sk', bytesToHex(sk)); } catch (_) {}
+      return sk;
     }
 
-    function reconnectWithAmberEvent(ev) {
-      clearAmberWatcher();
-      clearAmberState();
-      $('amberPasteInput').value = '';
-      const ws = P2P.ws; P2P.ws = null;
-      if (ws) try { ws.close(); } catch (_) {}
-      p2pConnect('amber', ev);
-    }
-
-    async function launchAmberAuth(challenge) {
-      if (P2P.amberChallenge === challenge && P2P.status === 'authing') return;
-      P2P.amberChallenge = challenge;
-      const state = { challenge, source, mode, ts: Date.now() };
-      try { sessionStorage.setItem(AMBER_STATE, JSON.stringify(state)); } catch (e) {}
-
-      let beforeClip = '';
-      try { beforeClip = (await navigator.clipboard?.readText?.()) || ''; } catch (_) {}
-
-      const callbackUrl = location.origin + '/';
-      const tmpl = {
-        kind: 22242,
+    async function nip46Rpc(bunker, method, params, timeoutMs = 25000) {
+      const id = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
+      const payload = JSON.stringify({ id, method, params });
+      const convKey = nip44.v2.utils.getConversationKey(bunker.clientSk, bunker.remotePubkey);
+      const ciphertext = nip44.v2.encrypt(payload, convKey);
+      const reqEvent = finalizeEvent({
+        kind: 24133,
         created_at: Math.floor(Date.now() / 1000),
-        tags: [['relay', P2P_RELAY], ['challenge', challenge]],
-        content: ''
-      };
-      const intent = 'nostrsigner:' + encodeURIComponent(JSON.stringify(tmpl)) +
-        '?compressionType=none&returnType=event&type=sign_event&callbackUrl=' +
-        encodeURIComponent(callbackUrl);
+        tags: [['p', bunker.remotePubkey]],
+        content: ciphertext
+      }, bunker.clientSk);
 
+      const subId = 'r_' + id.slice(0, 8);
+      const sockets = [];
+
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        const done = (err, val) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          for (const ws of sockets) {
+            try { ws.send(JSON.stringify(['CLOSE', subId])); } catch (_) {}
+            try { ws.close(); } catch (_) {}
+          }
+          err ? reject(err) : resolve(val);
+        };
+        const timer = setTimeout(() => done(new Error('NIP-46 signer timed out')), timeoutMs);
+
+        for (const relayUrl of bunker.relays) {
+          let ws;
+          try { ws = new WebSocket(relayUrl); } catch (_) { continue; }
+          sockets.push(ws);
+          ws.onopen = () => {
+            ws.send(JSON.stringify(['REQ', subId, {
+              kinds: [24133],
+              '#p': [bunker.clientPubkey],
+              since: Math.floor(Date.now() / 1000) - 30
+            }]));
+            ws.send(JSON.stringify(['EVENT', reqEvent]));
+          };
+          ws.onmessage = msg => {
+            let d; try { d = JSON.parse(msg.data); } catch (_) { return; }
+            if (!Array.isArray(d) || d[0] !== 'EVENT' || d[2]?.kind !== 24133) return;
+            const ev = d[2];
+            if (ev.pubkey !== bunker.remotePubkey) return;
+            try {
+              const plain = nip44.v2.decrypt(ev.content, convKey);
+              const resp = JSON.parse(plain);
+              if (resp.id !== id) return;
+              if (resp.error) done(new Error('Bunker error: ' + resp.error));
+              else done(null, resp.result);
+            } catch (_) {}
+          };
+        }
+        if (!sockets.length) done(new Error('Could not connect to bunker relay'));
+      });
+    }
+
+    async function connectNip46(uri) {
+      clearTimeout(P2P.timer);
+      const parsed = parseBunkerUri(uri);
+      const clientSk = getOrCreateClientKey();
+      const clientPubkey = getPublicKey(clientSk);
+      const bunker = { ...parsed, clientSk, clientPubkey };
+
+      P2P.signer = 'nip46';
+      P2P.bunker = bunker;
+      P2P.bunkerFormOpen = false;
       P2P.status = 'authing';
+      P2P.err = '';
+      P2P.fatal = false;
       renderP2pCard();
 
-      clearAmberWatcher();
-      const checkReturn = async () => {
-        if (document.hidden || P2P.status !== 'authing') return;
-        let cur = '';
-        try { cur = (await navigator.clipboard?.readText?.()) || ''; } catch (_) {}
-        const ev = await readClipboardAuthEvent();
-        if (ev && (cur !== beforeClip || ev.tags?.some(t => t[0] === 'challenge' && t[1] === challenge))) {
-          if (ev.tags?.some(t => t[0] === 'challenge' && t[1] === challenge)) {
-            reconnectWithAmberEvent(ev);
-          }
-        }
-      };
-      P2P.amberReturnHandler = checkReturn;
-      document.addEventListener('visibilitychange', checkReturn);
-      window.addEventListener('focus', checkReturn);
-      P2P.amberWatchTimer = setTimeout(() => {
-        if (P2P.status === 'authing' && P2P.signer === 'amber') {
-          clearAmberWatcher();
-          p2pFail('timed out waiting for Amber (paste the signed JSON event below or tap Retry)', true);
-        }
-      }, 90000);
+      try {
+        const params = parsed.secret ? [parsed.remotePubkey, parsed.secret] : [parsed.remotePubkey];
+        await nip46Rpc(bunker, 'connect', params);
+        try { sessionStorage.setItem(BUNKER_KEY, uri.trim()); } catch (_) {}
+        try { localStorage.removeItem(P2P_FLAG); } catch (_) {}
+        p2pConnect('nip46');
+      } catch (e) {
+        p2pFail(e.message || 'NIP-46 connect failed', true);
+      }
+    }
 
-      location.href = intent;
+    async function signWithNip46(unsignedEvent) {
+      if (!P2P.bunker) throw new Error('No active NIP-46 bunker');
+      const result = await nip46Rpc(P2P.bunker, 'sign_event', [JSON.stringify(unsignedEvent)]);
+      const signed = typeof result === 'string' ? JSON.parse(result) : result;
+      if (!signed || !signed.sig) throw new Error('Invalid signed event from bunker');
+      return signed;
     }
 
     function p2pTrades() {
@@ -898,7 +885,7 @@
         } else if (P2P.status === 'connecting' || P2P.status === 'authing') {
           status('', P2P.status === 'authing' ? 'Waiting for signer…' : 'Connecting to Scruple Talk…');
         } else {
-          status('err', 'P2P not connected · click Connect Nostr or Amber below');
+          status('err', 'P2P not connected · click Connect Nostr or Bunker below');
         }
         return;
       }
@@ -916,34 +903,34 @@
     }
 
     function renderP2pCard() {
-      const btn = $('p2pBtn'), amber = $('amberBtn'), msg = $('p2pMsg'), stats = $('p2pStats'), pasteRow = $('p2pPasteRow');
-      pasteRow.hidden = !(P2P.status === 'authing' && P2P.signer === 'amber');
+      const btn = $('p2pBtn'), bunkerBtn = $('bunkerToggleBtn'), msg = $('p2pMsg'), stats = $('p2pStats'), bunkerRow = $('p2pBunkerRow');
+      bunkerRow.hidden = !P2P.bunkerFormOpen;
       if (P2P.status === 'idle') {
         btn.textContent = 'Connect Nostr'; btn.className = 'p2p-btn';
-        amber.hidden = false;
+        bunkerBtn.hidden = false;
         msg.className = 'p2p-msg';
-        msg.textContent = 'Members-only relay. Connect with a NIP-07 extension (nos2x, Alby) or Amber (NIP-55 on Android) to load live P2P orders and verified trade prices.';
+        msg.textContent = 'Members-only relay. Connect with a NIP-07 extension (nos2x, Alby) or a NIP-46 bunker URI on mobile to load live P2P orders and verified trade prices.';
         stats.hidden = true;
       } else if (P2P.status === 'error') {
         btn.textContent = 'Retry'; btn.className = 'p2p-btn';
-        amber.hidden = false;
+        bunkerBtn.hidden = false;
         msg.className = 'p2p-msg bad';
         msg.textContent = 'Not connected: ' + P2P.err;
         stats.hidden = true;
       } else if (P2P.status === 'connecting' || P2P.status === 'authing') {
         btn.textContent = 'Disconnect'; btn.className = 'p2p-btn ghost';
-        amber.hidden = true;
+        bunkerBtn.hidden = true;
         msg.className = 'p2p-msg';
         msg.textContent = P2P.status === 'authing'
-          ? 'Waiting for Amber… approve in Amber, then tap Clipboard or paste the signed JSON below.'
+          ? (P2P.signer === 'nip46' ? 'Waiting for bunker approval…' : 'Waiting for your extension to sign in…')
           : 'Connecting to talk.scruple.money…';
         stats.hidden = true;
       } else {
         const book = p2pBook();
         btn.textContent = 'Disconnect'; btn.className = 'p2p-btn ghost';
-        amber.hidden = true;
+        bunkerBtn.hidden = true;
         msg.className = 'p2p-msg';
-        msg.textContent = `Connected to talk.scruple.money via ${P2P.signer === 'amber' ? 'Amber' : 'NIP-07'} (read-only).`;
+        msg.textContent = `Connected to talk.scruple.money via ${P2P.signer === 'nip46' ? 'NIP-46 bunker' : 'NIP-07'} (read-only).`;
         stats.hidden = false;
         const lt = book.pt.length ? `${fmt(book.pt[book.pt.length - 1].p, 0)} sats (${ago(Date.now() / 1000 - book.pt[book.pt.length - 1].t / 1000)} ago)` : '–';
         stats.innerHTML = `<span>Open: <b>${book.bids.length} buy · ${book.asks.length} sell</b></span>` +
@@ -958,8 +945,7 @@
       P2P.status = 'error'; P2P.err = msg; P2P.fatal = !!fatal;
       if (fatal) {
         P2P.wanted = false;
-        clearAmberWatcher();
-        try { localStorage.removeItem(P2P_FLAG); } catch (e) {}
+        try { localStorage.removeItem(P2P_FLAG); } catch (_) {}
       }
       scheduleP2p();
     }
@@ -973,64 +959,52 @@
       scheduleP2p();
     }
 
-    function p2pConnect(signer = 'nip07', preSignedAuth = null) {
+    function p2pConnect(signer = 'nip07') {
       if (P2P.ws) return;
       P2P.signer = signer;
       if (signer === 'nip07') {
         if (!window.nostr) {
-          return p2pFail('No Nostr extension found (NIP-07, such as nos2x or Alby). Try Amber on Android.', true);
+          return p2pFail('No Nostr extension found (NIP-07, such as nos2x or Alby). Try Bunker on mobile.', true);
         }
-        try { localStorage.setItem(P2P_FLAG, '1'); } catch (e) {}
-      } else {
-        try { localStorage.removeItem(P2P_FLAG); } catch (e) {}
+        try { localStorage.setItem(P2P_FLAG, '1'); } catch (_) {}
+      } else if (signer === 'nip46' && !P2P.bunker) {
+        return p2pFail('Enter a bunker:// URI first.', true);
       }
       P2P.wanted = true; P2P.fatal = false; P2P.status = 'connecting'; P2P.err = '';
       renderP2pCard();
       let ws;
       try { ws = new WebSocket(P2P_RELAY); } catch (e) { return p2pFail('could not open the connection: ' + e.message); }
       P2P.ws = ws;
-      let opened = false, ready = false, challenge = '', sentAuth = false, pendingAuth = preSignedAuth;
-      const guard = setTimeout(() => { if (!ready) { p2pFail('timed out waiting for the relay'); try { ws.close(); } catch (e) {} } }, 20000);
+      let opened = false, ready = false, challenge = '', sentAuth = false;
+      const guard = setTimeout(() => { if (!ready) { p2pFail('timed out waiting for the relay'); try { ws.close(); } catch (_) {} } }, 20000);
       const req = () => ws.send(JSON.stringify(['REQ', 'ss', { kinds: [38383], limit: 300 }, { kinds: [38384], limit: 1000 }]));
       ws.onopen = () => { opened = true; req(); };
       ws.onmessage = async m => {
-        let d; try { d = JSON.parse(m.data); } catch (e) { return; }
+        let d; try { d = JSON.parse(m.data); } catch (_) { return; }
         if (!Array.isArray(d)) return;
         if (d[0] === 'AUTH') {
           if (d[1] === challenge && sentAuth) return;
           challenge = d[1];
-          if (P2P.signer === 'amber') {
-            if (pendingAuth && !sentAuth) {
-              const evChallenge = pendingAuth.tags?.find(t => t[0] === 'challenge')?.[1];
-              if (evChallenge && evChallenge !== d[1]) {
-                pendingAuth = null;
-                p2pFail('Amber’s auth challenge expired while signing. Tap Retry or Amber to sign a fresh one.', true);
-                ws.close();
-                return;
-              }
-              sentAuth = true;
-              clearAmberState();
-              ws.send(JSON.stringify(['AUTH', pendingAuth]));
-              return;
-            }
-            pendingAuth = null;
-            launchAmberAuth(d[1]);
-            return;
-          }
           P2P.status = 'authing'; scheduleP2p();
+          const tmpl = {
+            kind: 22242, created_at: Math.floor(Date.now() / 1000),
+            tags: [['relay', P2P_RELAY], ['challenge', d[1]]], content: ''
+          };
           try {
-            const ev = await window.nostr.signEvent({
-              kind: 22242, created_at: Math.floor(Date.now() / 1000),
-              tags: [['relay', P2P_RELAY], ['challenge', d[1]]], content: ''
-            });
+            const ev = P2P.signer === 'nip46'
+              ? await signWithNip46(tmpl)
+              : await window.nostr.signEvent(tmpl);
             sentAuth = true;
             ws.send(JSON.stringify(['AUTH', ev]));
-          } catch (e) { p2pFail('the sign-in was cancelled in your extension', true); ws.close(); }
+          } catch (e) {
+            p2pFail(e?.message || 'the sign-in was cancelled', true);
+            ws.close();
+          }
         } else if (d[0] === 'OK') {
           if (d[2]) req(); else { p2pFail('the relay refused the login' + (d[3] ? ': ' + d[3] : ''), true); ws.close(); }
         } else if (d[0] === 'EVENT') p2pEvent(d[2]);
         else if (d[0] === 'EOSE') {
-          ready = true; clearTimeout(guard); clearAmberWatcher(); P2P.status = 'live'; P2P.retries = 0; P2P.err = '';
+          ready = true; clearTimeout(guard); P2P.status = 'live'; P2P.retries = 0; P2P.err = '';
           if (!srcTouched && (p2pTrades().length || P2P.orders.size)) { source = 1; syncSourceUI(); }
           scheduleP2p();
         } else if (d[0] === 'CLOSED' && !/auth-required/.test(d[2] || '')) {
@@ -1045,45 +1019,40 @@
         clearTimeout(guard);
         if (P2P.ws !== ws) return;
         P2P.ws = null;
-        if (P2P.status === 'authing' && P2P.signer === 'amber') return;
         if (P2P.status !== 'error') p2pFail(opened ? 'connection closed' : 'could not connect to the relay (it may not accept connections from this site)');
-        if (P2P.wanted && !P2P.fatal && P2P.signer === 'nip07') {
-          P2P.timer = setTimeout(() => p2pConnect('nip07'), Math.min(60000, 5000 * 2 ** P2P.retries++));
+        if (P2P.wanted && !P2P.fatal) {
+          P2P.timer = setTimeout(() => p2pConnect(P2P.signer), Math.min(60000, 5000 * 2 ** P2P.retries++));
         }
       };
     }
 
     function p2pDisconnect() {
       P2P.wanted = false; clearTimeout(P2P.timer);
-      clearAmberState();
-      $('amberPasteInput').value = '';
-      try { localStorage.removeItem(P2P_FLAG); } catch (e) {}
+      P2P.bunker = null;
+      P2P.bunkerFormOpen = false;
+      try { localStorage.removeItem(P2P_FLAG); } catch (_) {}
+      try { sessionStorage.removeItem(BUNKER_KEY); } catch (_) {}
       const ws = P2P.ws; P2P.ws = null;
-      if (ws) try { ws.close(); } catch (e) {}
+      if (ws) try { ws.close(); } catch (_) {}
       P2P.status = 'idle'; P2P.err = ''; P2P.orders.clear(); P2P.receipts.clear();
       if (!srcTouched) { source = 0; syncSourceUI(); }
       scheduleP2p();
     }
 
     $('p2pBtn').onclick = () => {
-      if (P2P.status === 'idle' || P2P.status === 'error') { clearTimeout(P2P.timer); p2pConnect('nip07'); }
-      else p2pDisconnect();
+      if (P2P.status === 'idle' || P2P.status === 'error') {
+        clearTimeout(P2P.timer);
+        if (P2P.signer === 'nip46' && P2P.bunker) p2pConnect('nip46');
+        else p2pConnect('nip07');
+      } else p2pDisconnect();
     };
-    $('amberBtn').onclick = () => {
-      clearTimeout(P2P.timer);
-      clearAmberState();
-      p2pConnect('amber');
+    $('bunkerToggleBtn').onclick = () => {
+      P2P.bunkerFormOpen = !P2P.bunkerFormOpen;
+      renderP2pCard();
+      if (P2P.bunkerFormOpen) $('bunkerInput').focus();
     };
-    $('amberClipBtn').onclick = async () => {
-      const ev = await readClipboardAuthEvent();
-      if (!ev) return p2pFail('No signed kind 22242 JSON found in clipboard.', true);
-      $('amberPasteInput').value = JSON.stringify(ev);
-      reconnectWithAmberEvent(ev);
-    };
-    $('amberPasteBtn').onclick = () => {
-      const ev = parseSignedAuthEvent($('amberPasteInput').value.trim());
-      if (!ev) return p2pFail('Paste a valid signed kind 22242 JSON event from Amber.', true);
-      reconnectWithAmberEvent(ev);
+    $('bunkerConnectBtn').onclick = () => {
+      connectNip46($('bunkerInput').value);
     };
     $('sources').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -1219,7 +1188,7 @@
       const real = list.filter(x => x.t >= now - span);
       const prior = span === Infinity ? null : list.filter(x => x.t < now - span).pop();
       if (!real.length && !prior) {
-        box.innerHTML = `<p class="empty">${source === 1 && P2P.status !== 'live' ? 'Connect Nostr or Amber above to load P2P trades.' : 'No trades yet.'}</p>`;
+        box.innerHTML = `<p class="empty">${source === 1 && P2P.status !== 'live' ? 'Connect Nostr or Bunker above to load P2P trades.' : 'No trades yet.'}</p>`;
         $('readout').textContent = '';
         return;
       }
@@ -1286,22 +1255,12 @@
     };
     window.addEventListener('resize', drawChart);
 
-    const amberCb = readAmberCallback();
-    let savedAmber = null;
-    try { savedAmber = JSON.parse(sessionStorage.getItem(AMBER_STATE) || 'null'); } catch (e) {}
-    if (savedAmber && Date.now() - (savedAmber.ts || 0) < 120000) {
-      if (typeof savedAmber.source === 'number') { source = savedAmber.source; srcTouched = true; syncSourceUI(); }
-      if (savedAmber.mode) mode = savedAmber.mode;
-    }
-
     load(); loadUsd(); loadArchive();
-    if (amberCb?.error) {
-      p2pFail('Amber sign-in failed: ' + amberCb.error, true);
-    } else if (amberCb?.event) {
-      setTimeout(() => p2pConnect('amber', amberCb.event), 200);
-    } else {
-      try { if (localStorage.getItem(P2P_FLAG) === '1') setTimeout(() => p2pConnect('nip07'), 800); } catch (e) {}
-    }
+    try {
+      const savedBunker = sessionStorage.getItem(BUNKER_KEY);
+      if (savedBunker) setTimeout(() => connectNip46(savedBunker), 400);
+      else if (localStorage.getItem(P2P_FLAG) === '1') setTimeout(() => p2pConnect('nip07'), 800);
+    } catch (_) {}
 
     setInterval(() => { if (!document.hidden) load(); }, 5000);
     setInterval(() => { if (!document.hidden) loadUsd(); }, 60000);
